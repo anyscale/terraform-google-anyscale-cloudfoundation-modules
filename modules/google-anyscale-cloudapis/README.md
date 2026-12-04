@@ -11,7 +11,7 @@ This sub-module enables the GCP APIs required for the Anyscale Platform. It shou
 | Name | Version |
 |------|---------|
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.0 |
-| <a name="requirement_google"></a> [google](#requirement\_google) | ~> 5.0 |
+| <a name="requirement_google"></a> [google](#requirement\_google) | >= 5.0, < 7.0 |
 
 ## Providers
 

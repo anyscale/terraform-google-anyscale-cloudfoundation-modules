@@ -20,7 +20,7 @@ Since this creates a new project, the user/role that is executing this example n
 | Name | Version |
 |------|---------|
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.0 |
-| <a name="requirement_google"></a> [google](#requirement\_google) | ~> 5.0 |
+| <a name="requirement_google"></a> [google](#requirement\_google) | >= 5.0, < 7.0 |
 
 ## Providers
 

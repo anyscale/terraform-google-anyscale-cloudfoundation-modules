@@ -25,7 +25,7 @@ repos:
       - id: tfupdate
         name: Autoupdate Terraform Google Provider
         args:
-          - --args=provider google -v "~> 5.0"
+          - --args=provider google -v ">= 5.0, < 7.0"
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
