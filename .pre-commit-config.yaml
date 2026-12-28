@@ -4,8 +4,9 @@
 #   brew tap hashicorp/tap
 #   brew install hashicorp/tap/terraform pre-commit tflint terraform-docs trivy checkov tfupdate jq
 #
-# A shared provider cache avoids a separate provider download (several GB in
-# total) for each Terraform directory:
+# Set up a shared provider cache. Without it, the first `--all-files` run
+# downloads the providers for every Terraform directory (about 4 GB and several
+# minutes):
 #   mkdir -p ~/.terraform.d/plugin-cache
 #   export TF_PLUGIN_CACHE_DIR=~/.terraform.d/plugin-cache
 #   export TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE=true
@@ -27,6 +28,9 @@ repos:
           # committed, so this stops a stale local one from failing the hook.
           - --tf-init-args=-upgrade
           - --hook-config=--retry-once-with-cleanup=true # requires jq - cleans up broken .terraform directories
+          # One directory at a time: parallel `terraform init` runs corrupt a
+          # shared provider cache.
+          - --hook-config=--parallelism-limit=1
       - id: terraform_tflint
         args:
           - --args=--config=__GIT_WORKING_DIR__/.tflint.hcl
