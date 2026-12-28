@@ -14,7 +14,7 @@ The anyscale-v2-commonname example builds the following Google Cloud resources:
 
 ## Prerequisites
 1. A Google Cloud account with billing enabled
-2. Terraform installed on your local laptop (version 1.0.0 or later)
+2. Terraform installed on your local laptop (version 1.3.0 or later)
    1. You can install terraform on a mac with `brew` via `brew install terraform`. Other [install options](https://developer.hashicorp.com/terraform/tutorials/gcp-get-started/install-cli) are available.
 3. Google Cloud SDK (gcloud) installed on your local laptop
    1. You can install gcloud with `brew` via `brew install gcloud`. Other [install options](https://cloud.google.com/sdk/docs/install) are available.
