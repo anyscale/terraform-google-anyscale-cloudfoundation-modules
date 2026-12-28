@@ -49,7 +49,7 @@ resource "google_service_account" "anyscale_access_service_acct" {
 
 resource "google_project_iam_member" "anyscale_access_service_acct" {
   count   = local.anyscale_access_service_acct_enabled && (local.anyscale_access_serviceacct_role_enabled || var.existing_anyscale_access_role_name != null) ? 1 : 0
-  role    = coalesce(google_project_iam_custom_role.anyscale_access_role[0].name, var.existing_anyscale_access_role_name)
+  role    = local.anyscale_access_serviceacct_role_enabled ? google_project_iam_custom_role.anyscale_access_role[0].name : var.existing_anyscale_access_role_name
   project = var.anyscale_project_id
   member  = google_service_account.anyscale_access_service_acct[0].member
 }
