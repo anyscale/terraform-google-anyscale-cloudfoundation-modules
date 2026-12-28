@@ -2,8 +2,8 @@
 #
 # Tools needed on your PATH (macOS):
 #   brew tap hashicorp/tap
-#   brew install hashicorp/tap/terraform pre-commit tflint terraform-docs trivy tfupdate jq pipx
-#   pipx install checkov   # Homebrew's build silently skips the CKV2_* checks
+#   brew install hashicorp/tap/terraform pre-commit tflint terraform-docs trivy tfupdate jq uv
+#   uv tool install checkov   # Homebrew's build silently skips the CKV2_* checks
 #
 # Set up a shared provider cache. Without it, the first `--all-files` run
 # downloads the providers for every Terraform directory (about 4 GB and several
