@@ -110,8 +110,8 @@ resource "google_container_cluster" "anyscale_dataplane_standard" {
   dynamic "network_policy" {
     for_each = var.gke_network_policy != null ? [var.gke_network_policy] : []
     content {
-      enabled  = cluster_network_policy.value.enabled
-      provider = cluster_network_policy.value.provider
+      enabled  = network_policy.value.enabled
+      provider = network_policy.value.provider
     }
   }
 
