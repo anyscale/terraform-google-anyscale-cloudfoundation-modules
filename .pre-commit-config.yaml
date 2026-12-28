@@ -1,21 +1,43 @@
-# .pre-commit-config.yaml
+# Run `pre-commit install` once per clone to check every commit.
+#
+# Tools needed on your PATH (macOS):
+#   brew tap hashicorp/tap
+#   brew install hashicorp/tap/terraform pre-commit tflint terraform-docs trivy tfupdate jq pipx
+#   pipx install checkov   # Homebrew's build silently skips the CKV2_* checks
+#
+# Set up a shared provider cache. Without it, the first `--all-files` run
+# downloads the providers for every Terraform directory (about 4 GB and several
+# minutes):
+#   mkdir -p ~/.terraform.d/plugin-cache
+#   export TF_PLUGIN_CACHE_DIR=~/.terraform.d/plugin-cache
+#   export TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE=true
+#
+# `pre-commit autoupdate --freeze` updates the pinned revisions.
 default_stages: [pre-commit]
 repos:
   - repo: https://github.com/antonbabenko/pre-commit-terraform
-    rev: v1.104.0
+    rev: 52c56ec8f239981bed34adb0ef9bfc07d80639df # frozen: v1.110.0
     hooks:
       - id: terraform_fmt
       - id: terraform_validate
         args:
+          # Only used when a directory needs `terraform init`. Lock files aren't
+          # committed, so this stops a stale local one from failing the hook.
           - --tf-init-args=-upgrade
           - --hook-config=--retry-once-with-cleanup=true # requires jq - cleans up broken .terraform directories
+          # One directory at a time: parallel `terraform init` runs corrupt a
+          # shared provider cache.
+          - --hook-config=--parallelism-limit=1
       - id: terraform_tflint
         args:
           - --args=--config=__GIT_WORKING_DIR__/.tflint.hcl
-      - id: terraform_trivy # Known issues with trivy v0.62+ due to null values in some parameters
+      - id: terraform_trivy
         args:
           - --args=--quiet
           - --args=--skip-dirs="**/.terraform"
+          # Local worktrees hold copies of this repository.
+          - --args=--skip-dirs=".crystl"
+          - --args=--skip-dirs=".claude"
       - id: terraform_checkov
         args:
           - --args=--quiet
@@ -27,10 +49,13 @@ repos:
         args:
           - --args=provider google -v "~> 5.0"
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v6.0.0
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # frozen: v6.0.0
     hooks:
       - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
       - id: end-of-file-fixer
       - id: check-yaml
       - id: check-added-large-files
       - id: detect-private-key
+      - id: check-merge-conflict
+        args: [--assume-in-merge] # also check ordinary commits

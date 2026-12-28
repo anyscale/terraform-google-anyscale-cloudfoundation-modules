@@ -52,11 +52,11 @@ variable "sink_destination" {
 
 variable "sink_exclusion_filter" {
   description = <<-EOF
-    (Optional) The filter for the sink.
+    (Optional) The exclusion filter for the sink. Matching log entries are not exported.
 
     ex:
     ```
-    sink_filter = "resource.type=gce_instance AND logName=projects/example/logs/syslog"
+    sink_exclusion_filter = "resource.type=gce_instance AND logName=projects/example/logs/syslog"
     ```
   EOF
   type        = string

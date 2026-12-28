@@ -61,8 +61,9 @@ module "anyscale_firewall_public" {
       cidr_blocks = "0.0.0.0/0"
     },
     {
-      rule        = "ssh-tcp"
-      cidr_blocks = "0.0.0.0/0"
+      rule = "ssh-tcp"
+      # Replace with your own network. Never open SSH to 0.0.0.0/0.
+      cidr_blocks = "203.0.113.0/24"
     }
   ]
 }

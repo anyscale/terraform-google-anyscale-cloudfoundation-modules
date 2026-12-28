@@ -9,7 +9,7 @@ This sub-module creates a Filestore instance which is required for the Anyscale 
 ## Requirements
 
 | Name | Version |
-|------|---------|
+| ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.3 |
 | <a name="requirement_google"></a> [google](#requirement\_google) | ~> 5.0 |
 | <a name="requirement_random"></a> [random](#requirement\_random) | ~> 3.0 |
@@ -17,9 +17,9 @@ This sub-module creates a Filestore instance which is required for the Anyscale 
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_google"></a> [google](#provider\_google) | 4.84.0 |
-| <a name="provider_random"></a> [random](#provider\_random) | 3.6.0 |
+| ---- | ------- |
+| <a name="provider_google"></a> [google](#provider\_google) | ~> 5.0 |
+| <a name="provider_random"></a> [random](#provider\_random) | ~> 3.0 |
 
 ## Modules
 
@@ -28,7 +28,7 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [google_filestore_instance.anyscale](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/filestore_instance) | resource |
 | [random_id.random_char_suffix](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/id) | resource |
 | [google_client_config.current](https://registry.terraform.io/providers/hashicorp/google/latest/docs/data-sources/client_config) | data source |
@@ -36,7 +36,8 @@ No modules.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
+| <a name="input_filestore_vpc_name"></a> [filestore\_vpc\_name](#input\_filestore\_vpc\_name) | (Required) The name of the VPC to which the filestore is attached. | `string` | n/a | yes |
 | <a name="input_anyscale_cloud_id"></a> [anyscale\_cloud\_id](#input\_anyscale\_cloud\_id) | (Required) Anyscale Cloud ID | `string` | `null` | no |
 | <a name="input_anyscale_filestore_fileshare_capacity_gb"></a> [anyscale\_filestore\_fileshare\_capacity\_gb](#input\_anyscale\_filestore\_fileshare\_capacity\_gb) | (Optional) The capacity of the fileshare to create. This must be at least 1024 GiB for the standard tier, or 2560 GiB for the premium tier. Default is `2560`. | `number` | `2560` | no |
 | <a name="input_anyscale_filestore_fileshare_name"></a> [anyscale\_filestore\_fileshare\_name](#input\_anyscale\_filestore\_fileshare\_name) | (Optional) The name of the fileshare to create.<br/>Conflicts with `anyscale_filestore_fileshare_name_prefix`.<br/>Must start with a letter, followed by letters, numbers, or underscores, and cannot end with an underscore.<br/>Default is `null`. | `string` | `null` | no |
@@ -49,7 +50,6 @@ No modules.
 | <a name="input_filestore_network_conect_mode"></a> [filestore\_network\_conect\_mode](#input\_filestore\_network\_conect\_mode) | (Optional) The connect modes in which the filestore will be created.<br/><br/>If using a shared VPC, this should be set to `PRIVATE_SERVICE_ACCESS`, otherwise it should be set to `DIRECT_PEERING`.<br/><br/>ex:<pre>filestore_network_conect_mode = "DIRECT_PEERING"</pre> | `string` | `"DIRECT_PEERING"` | no |
 | <a name="input_filestore_network_modes"></a> [filestore\_network\_modes](#input\_filestore\_network\_modes) | (Optional) The modes in which the filestore will be created. Default is `["MODE_IPV4"]`. | `list(string)` | <pre>[<br/>  "MODE_IPV4"<br/>]</pre> | no |
 | <a name="input_filestore_tier"></a> [filestore\_tier](#input\_filestore\_tier) | (Optional) The tier of the filestore to create. Default is `STANDARD`.<br/><br/>Supported values include `STANDARD`, `PREMIUM`, `BASIC_HDD`, `BASIC_SSD`, `HIGH_SCALE_SSD`, `ENTERPRISE`, `ZONAL`, and `REGIONAL`.<br/><br/>ex:<pre>filestore_tier = "STANDARD"</pre> | `string` | `"STANDARD"` | no |
-| <a name="input_filestore_vpc_name"></a> [filestore\_vpc\_name](#input\_filestore\_vpc\_name) | (Required) The name of the VPC to which the filestore is attached. | `string` | n/a | yes |
 | <a name="input_google_region"></a> [google\_region](#input\_google\_region) | (Optional) The Google region in which all resources will be created. If not provided, the provider region is used. Default is `null`. | `string` | `null` | no |
 | <a name="input_google_zone"></a> [google\_zone](#input\_google\_zone) | (Optional) The Google zone in which all resources will be created. If not provided, the provider zone is used. Default is `null`. | `string` | `null` | no |
 | <a name="input_labels"></a> [labels](#input\_labels) | (Optional) A map of labels to add to all resources that accept labels. | `map(string)` | `{}` | no |
@@ -59,7 +59,7 @@ No modules.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_anyscale_filestore_fileshare_name"></a> [anyscale\_filestore\_fileshare\_name](#output\_anyscale\_filestore\_fileshare\_name) | Anyscale filestore fileshare name |
 | <a name="output_anyscale_filestore_fileshare_source_backup"></a> [anyscale\_filestore\_fileshare\_source\_backup](#output\_anyscale\_filestore\_fileshare\_source\_backup) | Anyscale filestore fileshare source backup |
 | <a name="output_anyscale_filestore_id"></a> [anyscale\_filestore\_id](#output\_anyscale\_filestore\_id) | Anyscale filestore ID |

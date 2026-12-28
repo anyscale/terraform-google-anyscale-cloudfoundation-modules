@@ -13,7 +13,9 @@ locals {
   # public_route_table_ids = local.existing_prv_rt_count > 0 ? var.existing_public_route_table_ids : local.public_subnet_count > 0 ? aws_route_table.public[*].id : []
 }
 
-#tfsec:ignore:google-compute-enable-vpc-flow-logs:VPC Flow Logs can be disabled but are enabled by default.
+# Flow logs are off by default for the public subnet. Set public_subnet_flow_log_config to turn them on.
+#trivy:ignore:GCP-0029
+#trivy:ignore:GCP-0076
 resource "google_compute_subnetwork" "anyscale_public_subnet" {
   count = var.module_enabled && local.public_subnet_enabled ? 1 : 0
 

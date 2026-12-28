@@ -31,7 +31,13 @@ resource "random_id" "random_char_suffix" {
 #-------------------------------
 # Google Storage Bucket
 #-------------------------------
-#tfsec:ignore:google-storage-bucket-encryption-customer-key
+# These are optional, so trivy's findings are ignored:
+# - customer-managed key (GCP-0066): Google encrypts the bucket by default; set bucket_encryption_key_name
+# - access logging (GCP-0077): set bucket_logging
+# - versioning (GCP-0078): set bucket_versioning
+#trivy:ignore:GCP-0066
+#trivy:ignore:GCP-0077
+#trivy:ignore:GCP-0078
 resource "google_storage_bucket" "anyscale_bucket" {
   #checkov:skip=CKV_GCP_78:This bucket is primarily used for logs. Versioning can be enabled, but default is set to false.
   count = var.module_enabled ? 1 : 0

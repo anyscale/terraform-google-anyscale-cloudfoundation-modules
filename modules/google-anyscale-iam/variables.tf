@@ -182,10 +182,11 @@ variable "existing_anyscale_access_role_name" {
   description = <<-EOT
     (Optional) The name of an existing Anyscale IAM access role to use.
 
-    If provided, will skip creating the Anyscale access role.
+    Only used when `create_anyscale_access_role` is `false`. Otherwise the module creates and uses its own role.
 
     ex:
     ```
+    create_anyscale_access_role        = false
     existing_anyscale_access_role_name = "projects/1234567890/roles/anyscale_access_role"
     ```
   EOT
