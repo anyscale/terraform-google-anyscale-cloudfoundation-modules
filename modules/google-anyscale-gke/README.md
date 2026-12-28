@@ -9,7 +9,7 @@ This sub-module provides an opinionated method for creating a GKE cluster for th
 ## Requirements
 
 | Name | Version |
-|------|---------|
+| ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.3 |
 | <a name="requirement_google"></a> [google](#requirement\_google) | ~> 5.0 |
 | <a name="requirement_random"></a> [random](#requirement\_random) | ~> 3.0 |
@@ -17,9 +17,9 @@ This sub-module provides an opinionated method for creating a GKE cluster for th
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_google"></a> [google](#provider\_google) | 5.44.2 |
-| <a name="provider_random"></a> [random](#provider\_random) | 3.6.3 |
+| ---- | ------- |
+| <a name="provider_google"></a> [google](#provider\_google) | ~> 5.0 |
+| <a name="provider_random"></a> [random](#provider\_random) | ~> 3.0 |
 
 ## Modules
 
@@ -28,7 +28,7 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [google_container_cluster.anyscale_dataplane_autopilot](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/container_cluster) | resource |
 | [google_container_cluster.anyscale_dataplane_standard](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/container_cluster) | resource |
 | [random_id.random_char_suffix](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/id) | resource |
@@ -41,10 +41,11 @@ No modules.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
+| <a name="input_anyscale_project_id"></a> [anyscale\_project\_id](#input\_anyscale\_project\_id) | (Required) The ID of the project to create the resource in. If not provided, the provider project is used.<br/><br/>ex:<pre>anyscale_project_id = "my-project-id-142323"</pre> | `string` | n/a | yes |
+| <a name="input_gke_cluster_vpc"></a> [gke\_cluster\_vpc](#input\_gke\_cluster\_vpc) | (Required) The name of the VPC to which the filestore is attached.<br/><br/>ex:<pre>gke_cluster_vpc = "projects/anyscale-project/global/networks/anyscale-network"</pre> | `string` | n/a | yes |
 | <a name="input_additional_ip_range_names_pods"></a> [additional\_ip\_range\_names\_pods](#input\_additional\_ip\_range\_names\_pods) | List of _names_ of the additional secondary subnet ip ranges to use for pods<br/>in the Anyscale GKE cluster.<br/><br/>ex:<pre>additional_ip_range_names_pods = ["anyscale-pods-2", "anyscale-pods-3"]</pre> | `list(string)` | `[]` | no |
 | <a name="input_anyscale_cloud_id"></a> [anyscale\_cloud\_id](#input\_anyscale\_cloud\_id) | (Optional) Anyscale Cloud ID<br/><br/>ex:<pre>anyscale_cloud_id = "cld_1234567890"</pre> | `string` | `null` | no |
-| <a name="input_anyscale_project_id"></a> [anyscale\_project\_id](#input\_anyscale\_project\_id) | (Required) The ID of the project to create the resource in. If not provided, the provider project is used.<br/><br/>ex:<pre>anyscale_project_id = "my-project-id-142323"</pre> | `string` | n/a | yes |
 | <a name="input_default_node_pool_initial_node_count"></a> [default\_node\_pool\_initial\_node\_count](#input\_default\_node\_pool\_initial\_node\_count) | (Optional) The number of nodes to create in this cluster's default node pool.<br/><br/>Required, even if `remove_default_node_pool` is set.<br/><br/>ex:<pre>default_node_pool_initial_node_count = 3</pre> | `number` | `1` | no |
 | <a name="input_deletion_protection"></a> [deletion\_protection](#input\_deletion\_protection) | (Optional) Determines whether or not to allow Terraform to destroy the cluster.<br/><br/>If set to `true`, the cluster cannot be deleted.<br/><br/>ex:<pre>deletion_protection = true</pre> | `bool` | `true` | no |
 | <a name="input_enable_binary_authorization"></a> [enable\_binary\_authorization](#input\_enable\_binary\_authorization) | (Optional) Determines if binary authorization is enabled for the Anyscale GKE cluster.<br/><br/>ex:<pre>enable_binary_authorization = true</pre> | `bool` | `false` | no |
@@ -61,7 +62,6 @@ No modules.
 | <a name="input_gke_cluster_name_prefix"></a> [gke\_cluster\_name\_prefix](#input\_gke\_cluster\_name\_prefix) | (Optional) The prefix of the Anyscale GKE cluster to create.<br/>Conflicts `with anyscale_gke_cluster_name`.<br/><br/>Because it is the prefix, it can end in a hyphen as it will have a random suffix appended to it.<br/><br/>ex:<pre>anyscale_gke_cluster_name_prefix = "anyscale-gke-cluster-"</pre> | `string` | `"anyscale-gke-cluster-"` | no |
 | <a name="input_gke_cluster_subnet"></a> [gke\_cluster\_subnet](#input\_gke\_cluster\_subnet) | (Optional) The name of the subnet to which the filestore is attached.<br/><br/>ex:<pre>gke_cluster_subnet = "projects/anyscale-project/regions/us-central1/subnetworks/anyscale-subnet"</pre> | `string` | `null` | no |
 | <a name="input_gke_cluster_type"></a> [gke\_cluster\_type](#input\_gke\_cluster\_type) | (Optional) The type of the GKE cluster to create.<br/><br/>Accepted values are `standard` and `autopilot`.<br/><br/>ex:<pre>gke_cluster_type = "standard"</pre> | `string` | `"standard"` | no |
-| <a name="input_gke_cluster_vpc"></a> [gke\_cluster\_vpc](#input\_gke\_cluster\_vpc) | (Required) The name of the VPC to which the filestore is attached.<br/><br/>ex:<pre>gke_cluster_vpc = "projects/anyscale-project/global/networks/anyscale-network"</pre> | `string` | n/a | yes |
 | <a name="input_gke_network_policy"></a> [gke\_network\_policy](#input\_gke\_network\_policy) | (Optional) The network policy for the Anyscale GKE cluster.<br/><br/>ex:<pre>gke_network_policy = {<br/>  enabled  = true<br/>  provider = "CALICO"<br/>}</pre> | <pre>object({<br/>    enabled  = bool<br/>    provider = string<br/>  })</pre> | `null` | no |
 | <a name="input_gke_region"></a> [gke\_region](#input\_gke\_region) | (Optional) The region of the Anyscale GKE cluster to create.<br/><br/>Must be provided if `regional_cluster` is set to `true`.<br/><br/>ex:<pre>gke_location = "us-central1"</pre> | `string` | `null` | no |
 | <a name="input_gke_services_range_cidr"></a> [gke\_services\_range\_cidr](#input\_gke\_services\_range\_cidr) | (Required) The IP range for the services in the Anyscale GKE cluster.<br/><br/>One of `gke_services_range_cidr` or `ip_range_name_services` must be set.<br/><br/>ex:<pre>gke_services_range_cidr = "10.0.1.0/24"</pre> | `string` | `null` | no |
@@ -87,7 +87,7 @@ No modules.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_anyscale_gke_cluster_endpoint"></a> [anyscale\_gke\_cluster\_endpoint](#output\_anyscale\_gke\_cluster\_endpoint) | Anyscale GKE Cluster endpoint |
 | <a name="output_anyscale_gke_cluster_id"></a> [anyscale\_gke\_cluster\_id](#output\_anyscale\_gke\_cluster\_id) | Anyscale GKE Cluster ID |
 | <a name="output_anyscale_gke_cluster_master_version"></a> [anyscale\_gke\_cluster\_master\_version](#output\_anyscale\_gke\_cluster\_master\_version) | Anyscale GKE Cluster master version |
