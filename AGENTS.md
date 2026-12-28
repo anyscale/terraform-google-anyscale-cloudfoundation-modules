@@ -39,7 +39,7 @@ Say in the PR what an existing user will see in `terraform plan`. Raise these wi
 
 ## Checks
 
-The GitHub Actions test job is a placeholder, so a green check proves nothing. Run these locally and say which ones you ran:
+GitHub Actions runs `fmt`, and `validate` on every configuration, for each PR. Run these locally before pushing and say which ones you ran:
 
 ```bash
 terraform fmt -check -recursive
