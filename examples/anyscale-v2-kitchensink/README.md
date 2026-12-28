@@ -56,6 +56,6 @@ No resources.
 
 | Name | Description |
 | ---- | ----------- |
-| <a name="output_anyscale_cloud_resource_yaml"></a> [anyscale\_cloud\_resource\_yaml](#output\_anyscale\_cloud\_resource\_yaml) | Anyscale cloud resource YAML configuration for Google Cloud Platform with shared VPC.<br/>This output can be saved to a file and used with `anyscale cloud resource create` command.<br/>The name is auto-generated as vm-gcp-${var.anyscale\_google\_region} but can be updated in the YAML file if needed. |
+| <a name="output_anyscale_cloud_resource_yaml"></a> [anyscale\_cloud\_resource\_yaml](#output\_anyscale\_cloud\_resource\_yaml) | Anyscale cloud resource YAML configuration for Google Cloud Platform.<br/>This output can be saved to a file and used with `anyscale cloud resource create` command.<br/>The name is auto-generated as vm-gcp-${var.anyscale\_google\_region} but can be updated in the YAML file if needed. |
 | <a name="output_registration_command"></a> [registration\_command](#output\_registration\_command) | The Anyscale registration command. |
 <!-- END_TF_DOCS -->

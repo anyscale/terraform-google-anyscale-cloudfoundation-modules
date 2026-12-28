@@ -51,7 +51,7 @@ No resources.
 
 | Name | Description |
 | ---- | ----------- |
-| <a name="output_anyscale_cloud_resource_yaml"></a> [anyscale\_cloud\_resource\_yaml](#output\_anyscale\_cloud\_resource\_yaml) | Anyscale cloud resource YAML configuration for Google Cloud Platform with shared VPC.<br/>This output can be saved to a file and used with `anyscale cloud resource create` command.<br/>The name is auto-generated as vm-gcp-${var.anyscale\_google\_region} but can be updated in the YAML file if needed. |
+| <a name="output_anyscale_cloud_resource_yaml"></a> [anyscale\_cloud\_resource\_yaml](#output\_anyscale\_cloud\_resource\_yaml) | Anyscale cloud resource YAML configuration for Google Cloud Platform.<br/>This output can be saved to a file and used with `anyscale cloud resource create` command.<br/>The name is auto-generated as vm-gcp-${var.anyscale\_google\_region} but can be updated in the YAML file if needed. |
 | <a name="output_anyscale_iam_cluster_node_service_account_email"></a> [anyscale\_iam\_cluster\_node\_service\_account\_email](#output\_anyscale\_iam\_cluster\_node\_service\_account\_email) | The Anyscale cluster service account email. |
 | <a name="output_anyscale_iam_service_account_email"></a> [anyscale\_iam\_service\_account\_email](#output\_anyscale\_iam\_service\_account\_email) | The Anyscale service account email. |
 | <a name="output_anyscale_iam_workload_identity_provider_id"></a> [anyscale\_iam\_workload\_identity\_provider\_id](#output\_anyscale\_iam\_workload\_identity\_provider\_id) | The Anyscale workload identity provider id. |

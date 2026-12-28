@@ -688,7 +688,7 @@ variable "gke_cluster_gcp_iam_service_account" {
 
     ex:
     ```
-    gke_cluster_gcp_iam_service_account = "anyscale-cluster@anyscale-example-gke.iam.gserviceaccount.com
+    gke_cluster_gcp_iam_service_account = "anyscale-cluster@anyscale-example-gke.iam.gserviceaccount.com"
     ```
   EOT
   type        = string
