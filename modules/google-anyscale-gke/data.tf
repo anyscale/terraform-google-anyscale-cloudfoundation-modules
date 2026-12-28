@@ -4,9 +4,7 @@ data "google_compute_zones" "available" {
   count = local.gke_zone_count == 0 ? 1 : 0
 }
 
-/******************************************
-  Get available container engine versions
- *****************************************/
+# Get available container engine versions
 data "google_container_engine_versions" "region" {}
 
 data "google_container_engine_versions" "zone" {
