@@ -9,7 +9,7 @@ This sub-module builds Google VPC Firewalls that will work with Anyscale. It sho
 ## Requirements
 
 | Name | Version |
-|------|---------|
+| ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.3 |
 | <a name="requirement_google"></a> [google](#requirement\_google) | ~> 5.0 |
 | <a name="requirement_random"></a> [random](#requirement\_random) | ~> 3.0 |
@@ -17,8 +17,8 @@ This sub-module builds Google VPC Firewalls that will work with Anyscale. It sho
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_google"></a> [google](#provider\_google) | 4.84.0 |
+| ---- | ------- |
+| <a name="provider_google"></a> [google](#provider\_google) | ~> 5.0 |
 
 ## Modules
 
@@ -27,7 +27,7 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [google_compute_network_firewall_policy.anyscale_firewall_policy](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_network_firewall_policy) | resource |
 | [google_compute_network_firewall_policy_association.anyscale_firewall_policy](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_network_firewall_policy_association) | resource |
 | [google_compute_network_firewall_policy_rule.ingress_allow_from_cidr_blocks](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_network_firewall_policy_rule) | resource |
@@ -38,7 +38,7 @@ No modules.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_anyscale_project_id"></a> [anyscale\_project\_id](#input\_anyscale\_project\_id) | (Optional) The ID of the project to create the resource in.<br/><br/>If it is not provided, the provider project is used.<br/><br/>ex:<pre>anyscale_project_id = "project-1234567890"</pre> | `string` | `null` | no |
 | <a name="input_default_ingress_cidr_range"></a> [default\_ingress\_cidr\_range](#input\_default\_ingress\_cidr\_range) | (Optional) List of IPv4 cidr ranges to default to if a specific mapping isn't provided.<br/><br/>ex:<pre>default_ingress_cidr_range = ["32.0.10.0/24","32.32.10.9/32"]</pre> | `list(string)` | `[]` | no |
 | <a name="input_enable_firewall_rule_logging"></a> [enable\_firewall\_rule\_logging](#input\_enable\_firewall\_rule\_logging) | (Optional) Determines whether to enable logging for firewall rules.<br/><br/>ex:<pre>enable_firewall_rule_logging = true</pre> | `bool` | `true` | no |
@@ -57,7 +57,7 @@ No modules.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_vpc_firewall_policy_id"></a> [vpc\_firewall\_policy\_id](#output\_vpc\_firewall\_policy\_id) | The Google VPC firewall policy id. |
 | <a name="output_vpc_firewall_policy_name"></a> [vpc\_firewall\_policy\_name](#output\_vpc\_firewall\_policy\_name) | The Google VPC firewall policy name. |
 | <a name="output_vpc_firewall_policy_networkfirewallpolicyid"></a> [vpc\_firewall\_policy\_networkfirewallpolicyid](#output\_vpc\_firewall\_policy\_networkfirewallpolicyid) | The Google VPC firewall policy network firewall policy id. |

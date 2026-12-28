@@ -47,7 +47,7 @@ variable "customer_ingress_cidr_ranges" {
 # Workload Identity Pool Related Required Variables
 variable "existing_workload_identity_provider_name" {
   description = <<-EOT
-    (Optional) Existing Workload Identity Provider Name.
+    (Required) Existing Workload Identity Provider Name.
 
     The name of an existing Workload Identity Provider that you'd like to use. This can be in a different project.
 
@@ -58,7 +58,7 @@ variable "existing_workload_identity_provider_name" {
 
     ex:
     ```
-    existing_workload_identity_provider = "projects/1234567890/locations/global/workloadIdentityPools/anyscale-access-pool/providers/anyscale-access-provider"
+    existing_workload_identity_provider_name = "projects/1234567890/locations/global/workloadIdentityPools/anyscale-access-pool/providers/anyscale-access-provider"
     ```
   EOT
   type        = string

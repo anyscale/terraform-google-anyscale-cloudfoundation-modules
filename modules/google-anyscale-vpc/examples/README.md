@@ -22,11 +22,11 @@ This builds a VPC by passing in as many variables as possible.
 ## test_no_resources
 This should NOT build any cloudstorage resources and is here for unit testing.
 
-<!-- BEGINNING OF PRE-COMMIT-TERRAFORM DOCS HOOK -->
+<!-- BEGIN_TF_DOCS -->
 ## Requirements
 
 | Name | Version |
-|------|---------|
+| ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.3 |
 | <a name="requirement_google"></a> [google](#requirement\_google) | ~> 5.0 |
 
@@ -37,7 +37,7 @@ No providers.
 ## Modules
 
 | Name | Source | Version |
-|------|--------|---------|
+| ---- | ------ | ------- |
 | <a name="module_all_defaults"></a> [all\_defaults](#module\_all\_defaults) | ../ | n/a |
 | <a name="module_kitchen_sink"></a> [kitchen\_sink](#module\_kitchen\_sink) | ../ | n/a |
 | <a name="module_minimum_anyscale_vpc_requirements_private"></a> [minimum\_anyscale\_vpc\_requirements\_private](#module\_minimum\_anyscale\_vpc\_requirements\_private) | ../ | n/a |
@@ -51,14 +51,14 @@ No resources.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_google_project_id"></a> [google\_project\_id](#input\_google\_project\_id) | ID of the Project to put these resources in | `string` | n/a | yes |
 | <a name="input_google_region"></a> [google\_region](#input\_google\_region) | The Google region in which all resources will be created. | `string` | n/a | yes |
 
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_all_defaults_id"></a> [all\_defaults\_id](#output\_all\_defaults\_id) | all\_defaults VPC id |
 | <a name="output_all_defaults_name"></a> [all\_defaults\_name](#output\_all\_defaults\_name) | all\_defaults VPC name |
 | <a name="output_all_defaults_selflink"></a> [all\_defaults\_selflink](#output\_all\_defaults\_selflink) | all\_defaults VPC cidr |
@@ -74,7 +74,7 @@ No resources.
 | <a name="output_minimum_vpc_public_subnet_id"></a> [minimum\_vpc\_public\_subnet\_id](#output\_minimum\_vpc\_public\_subnet\_id) | minimum\_vpc\_public\_subnet\_id VPC id |
 | <a name="output_minimum_vpc_public_subnet_name"></a> [minimum\_vpc\_public\_subnet\_name](#output\_minimum\_vpc\_public\_subnet\_name) | minimum\_vpc\_public\_subnet\_name VPC name |
 | <a name="output_minimum_vpc_public_subnet_selflink"></a> [minimum\_vpc\_public\_subnet\_selflink](#output\_minimum\_vpc\_public\_subnet\_selflink) | minimum\_vpc\_public\_subnet\_selflink VPC cidr |
-<!-- END OF PRE-COMMIT-TERRAFORM DOCS HOOK -->
+<!-- END_TF_DOCS -->
 
 <!-- References -->
 [Terraform]: https://www.terraform.io
