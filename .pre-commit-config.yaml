@@ -2,7 +2,8 @@
 #
 # Tools needed on your PATH (macOS):
 #   brew tap hashicorp/tap
-#   brew install hashicorp/tap/terraform pre-commit tflint terraform-docs trivy checkov tfupdate jq
+#   brew install hashicorp/tap/terraform pre-commit tflint terraform-docs trivy tfupdate jq pipx
+#   pipx install checkov   # Homebrew's build silently skips the CKV2_* checks
 #
 # Set up a shared provider cache. Without it, the first `--all-files` run
 # downloads the providers for every Terraform directory (about 4 GB and several
@@ -10,10 +11,6 @@
 #   mkdir -p ~/.terraform.d/plugin-cache
 #   export TF_PLUGIN_CACHE_DIR=~/.terraform.d/plugin-cache
 #   export TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE=true
-#
-# The trivy hook reports findings that are already in the modules, so a commit
-# that touches an affected directory fails. `SKIP=terraform_trivy git commit`
-# skips it for one commit.
 #
 # `pre-commit autoupdate --freeze` updates the pinned revisions.
 default_stages: [pre-commit]
