@@ -40,6 +40,7 @@ module "google_anyscale_v2_kitchensink" {
   anyscale_project_labels = {
     "anyscale-project-label" = "anyscale-project-label-value"
   }
+  anyscale_project_deletion_policy = "DELETE"
 
   # VPC Related
   anyscale_vpc_name_prefix = "anyscale-tf-ks-vpc-"

@@ -45,6 +45,7 @@ resource "google_project" "anyscale_project" {
   billing_account = var.billing_account_id
 
   auto_create_network = false
+  deletion_policy     = var.deletion_policy
 
   labels = merge(
     var.labels,

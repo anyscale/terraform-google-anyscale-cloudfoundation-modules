@@ -19,7 +19,7 @@ The anyscale-v2-commonname example builds the following Google Cloud resources:
 3. Google Cloud SDK (gcloud) installed on your local laptop
    1. You can install gcloud with `brew` via `brew install gcloud`. Other [install options](https://cloud.google.com/sdk/docs/install) are available.
 4. Git CLI installed on your local laptop.
-5. Anyscale CLI installed on your local laptop needs to be 0.5.104 or newer. You can install/upgrade your cli with: `pip install anyscale --upgrade`
+5. Anyscale CLI installed on your local laptop needs to be 0.26.125 or newer. You can install/upgrade your cli with: `pip install anyscale --upgrade`
 6. Basic understanding of Terraform and Infrastructure as Code
 
 #### Required Gcloud user permissions
@@ -133,6 +133,14 @@ anyscale cloud register --provider gcp  \
 
 
 ### 12. Clean up resources (optional):
+`terraform destroy` deletes everything Terraform created, including the Google project.
+
+To keep the project, add `anyscale_project_deletion_policy = "ABANDON"` to the `google_anyscale_v2_commonname` module block in the example's `main.tf`, then run:
+```
+terraform apply -var-file="terraform.tfvars"
+```
+The apply must finish before the destroy. The project then stays in Google Cloud, unmanaged and can still be billed.
+
 Once you are done, you can destroy the resources created by Terraform:
 ```
 terraform destroy -var-file="terraform.tfvars"
