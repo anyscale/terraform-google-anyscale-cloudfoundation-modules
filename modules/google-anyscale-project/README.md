@@ -11,14 +11,14 @@ This sub-module creates a new Google Cloud Project for Anyscale Resources. It sh
 | Name | Version |
 | ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0 |
-| <a name="requirement_google"></a> [google](#requirement\_google) | ~> 5.41 |
+| <a name="requirement_google"></a> [google](#requirement\_google) | >= 5.41, < 7.0 |
 | <a name="requirement_random"></a> [random](#requirement\_random) | ~> 3.0 |
 
 ## Providers
 
 | Name | Version |
 | ---- | ------- |
-| <a name="provider_google"></a> [google](#provider\_google) | ~> 5.41 |
+| <a name="provider_google"></a> [google](#provider\_google) | >= 5.41, < 7.0 |
 | <a name="provider_random"></a> [random](#provider\_random) | ~> 3.0 |
 
 ## Modules
@@ -63,5 +63,5 @@ No modules.
 [Issues]: https://github.com/anyscale/sa-terraform-google-cloudfoundation-modules/issues
 [badge-build]: https://github.com/anyscale/sa-terraform-google-cloudfoundation-modules/workflows/CI/CD%20Pipeline/badge.svg
 [badge-terraform]: https://img.shields.io/badge/terraform-1.x%20-623CE4.svg?logo=terraform
-[badge-tf-google]: https://img.shields.io/badge/GCP-5.+-F8991D.svg?logo=terraform
+[badge-tf-google]: https://img.shields.io/badge/GCP-%3E%3D%205.41%2C%20%3C%207.0-F8991D.svg?logo=terraform
 [build-status]: https://github.com/anyscale/sa-terraform-google-cloudfoundation-modules/actions
