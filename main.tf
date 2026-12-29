@@ -48,6 +48,7 @@ module "google_anyscale_project" {
   anyscale_project_name        = local.project_name
   anyscale_project_name_prefix = local.project_name_prefix
   enable_random_name_suffix    = local.enable_module_random_name_suffix
+  deletion_policy              = var.anyscale_project_deletion_policy
 
   folder_id          = var.anyscale_project_folder_id
   organization_id    = var.anyscale_project_organization_id

@@ -1,10 +1,16 @@
-[![Build Status][badge-build]][build-status]
-[![Terraform Version][badge-terraform]](https://github.com/hashicorp/terraform/releases)
-[![OpenTofu Version][badge-opentofu]](https://github.com/opentofu/opentofu/releases)
-[![Google Provider Version][badge-tf-google]](https://github.com/terraform-providers/terraform-provider-google/releases)
+<!-- The Terraform Registry puts every image on its own line unless it has this inline style. -->
+<p>
+  <a href="https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/actions"><img style="display:inline" alt="Build Status" src="https://img.shields.io/github/actions/workflow/status/anyscale/terraform-google-anyscale-cloudfoundation-modules/main.yml?style=for-the-badge"></a>
+  <a href="https://github.com/hashicorp/terraform/releases"><img style="display:inline" alt="Terraform Version" src="https://img.shields.io/badge/terraform-1.9.x+%20-623CE4.svg?logo=terraform&amp;style=for-the-badge&amp;labelColor=DDDDDD"></a>
+  <a href="https://github.com/opentofu/opentofu/releases"><img style="display:inline" alt="OpenTofu Version" src="https://img.shields.io/badge/opentofu-1.9.0+%20-623CE4.svg?logo=opentofu&amp;logoColor=black&amp;style=for-the-badge&amp;labelColor=DDDDDD"></a>
+  <a href="https://github.com/terraform-providers/terraform-provider-google/releases"><img style="display:inline" alt="Google ~&gt; 5.41" src="https://img.shields.io/badge/Google-~%3E%205.41-F8991D.svg?logo=terraform&amp;style=for-the-badge&amp;labelColor=DDDDDD"></a>
+  <a href="https://docs.anyscale.com/reference/quickstart-cli"><img style="display:inline" alt="Anyscale CLI" src="https://img.shields.io/badge/anyscale%20cli-0.26.125+-0066FF.svg?style=for-the-badge&amp;labelColor=CCE0FF&amp;logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAzIiBoZWlnaHQ9IjIwMyIgdmlld0JveD0iMCAwIDIwMyAyMDMiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik0xNDMuNzg5IDEwNC42NzVMMTE2LjMyMyAxNTIuMjUySDE3MS42MzVDMTczLjY2NiAxNTIuMjUyIDE3NS41NDUgMTUxLjE3IDE3Ni41NyAxNDkuNDA1TDIwMi4zOTUgMTA0LjY3NUgxNDMuNzg5WiIgZmlsbD0iIzAwNjZGRiIvPgo8cGF0aCBkPSJNMjAyLjM5NSA5OC4zMjUzTDE3Ni41NyA1My41OTQ5QzE3NS41NTUgNTEuODI5NiAxNzMuNjc2IDUwLjc0NzYgMTcxLjYzNSA1MC43NDc2SDExNi4zMjNMMTQzLjc4OSA5OC4zMjUzSDIwMi4zOTVaIiBmaWxsPSIjMDA2NkZGIi8+CjxwYXRoIGQ9Ik02MS4zODk0IDUwLjc0NzZIMTE2LjMyMkw4OC42NjYxIDIuODQ3MjZDODcuNjUwNiAxLjA4MTk2IDg1Ljc3MTQgMCA4My43MzA5IDBIMzIuMDgxNkw2MS4zNzk5IDUwLjc0NzZINjEuMzg5NFoiIGZpbGw9IiMwMDY2RkYiLz4KPHBhdGggZD0iTTI2LjU4NjQgMy4xNjk5NUwwLjc2MTc2NCA0Ny45MDA0Qy0wLjI1Mzc1OCA0OS42NjU3IC0wLjI1Mzc1OCA1MS44Mjk2IDAuNzYxNzY0IDUzLjU5NDlMMjguNDE4MSAxMDEuNDk1TDU1Ljg4NDcgNTMuOTE3NkwyNi41ODY0IDMuMTY5OTVaIiBmaWxsPSIjMDA2NkZGIi8+CjxwYXRoIGQ9Ik01NS44OTQyIDE0OS4wNzNMMjguNDI3NiAxMDEuNDk1TDAuNzYxNzY0IDE0OS40MDVDLTAuMjUzNzU4IDE1MS4xNyAtMC4yNTM3NTggMTUzLjMzNCAwLjc2MTc2NCAxNTUuMUwyNi41ODY0IDE5OS44M0w1NS44ODQ3IDE0OS4wODJMNTUuODk0MiAxNDkuMDczWiIgZmlsbD0iIzAwNjZGRiIvPgo8cGF0aCBkPSJNMzIuMDgxNiAyMDNIODMuNzMwOUM4NS43NjE5IDIwMyA4Ny42NDExIDIwMS45MTggODguNjY2MSAyMDAuMTUzTDExNi4zMjIgMTUyLjI1Mkg2MS4zODk0TDMyLjA5MTEgMjAzSDMyLjA4MTZaIiBmaWxsPSIjMDA2NkZGIi8+Cjwvc3ZnPg=="></a>
+</p>
 
 # Terraform Modules for Anyscale Cloud Foundations on Google
 This repository's [Terraform] modules build the foundational cloud resources needed to run Anyscale in a cloud environment. This module and sub-modules support Google Cloud.
+
+This module requires Terraform v1.9.0 or newer.
 
 **USE AT YOUR OWN RISK**
 
@@ -149,22 +155,22 @@ None
 ## Requirements
 
 | Name | Version |
-|------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.0 |
-| <a name="requirement_google"></a> [google](#requirement\_google) | >= 5.0, < 7.0 |
+| ---- | ------- |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0 |
+| <a name="requirement_google"></a> [google](#requirement\_google) | ~> 5.41 |
 | <a name="requirement_random"></a> [random](#requirement\_random) | ~> 3.0 |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_google"></a> [google](#provider\_google) | 6.4.0 |
-| <a name="provider_random"></a> [random](#provider\_random) | 3.6.3 |
+| ---- | ------- |
+| <a name="provider_google"></a> [google](#provider\_google) | ~> 5.41 |
+| <a name="provider_random"></a> [random](#provider\_random) | ~> 3.0 |
 
 ## Modules
 
 | Name | Source | Version |
-|------|--------|---------|
+| ---- | ------ | ------- |
 | <a name="module_google_anyscale_cloudapis"></a> [google\_anyscale\_cloudapis](#module\_google\_anyscale\_cloudapis) | ./modules/google-anyscale-cloudapis | n/a |
 | <a name="module_google_anyscale_cloudstorage"></a> [google\_anyscale\_cloudstorage](#module\_google\_anyscale\_cloudstorage) | ./modules/google-anyscale-cloudstorage | n/a |
 | <a name="module_google_anyscale_filestore"></a> [google\_anyscale\_filestore](#module\_google\_anyscale\_filestore) | ./modules/google-anyscale-filestore | n/a |
@@ -178,7 +184,7 @@ None
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [random_id.common_name](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/id) | resource |
 | [google_client_config.current](https://registry.terraform.io/providers/hashicorp/google/latest/docs/data-sources/client_config) | data source |
 | [google_compute_subnetwork.existing_vpc_subnet](https://registry.terraform.io/providers/hashicorp/google/latest/docs/data-sources/compute_subnetwork) | data source |
@@ -187,7 +193,7 @@ None
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_anyscale_organization_id"></a> [anyscale\_organization\_id](#input\_anyscale\_organization\_id) | (Required) Anyscale Organization ID.<br/>This is the ID of the Anyscale Organization. This is not the same as the GCP Organization ID.<br/>The Organization ID will be used to lock down the cross account access from Anyscale.<br/>You can find the Anyscale Organization ID by going to the Anyscale UI while logged in as an Organization Owner,<br/>and clicking on you're username, then clicking on Organization.<br/>This is required. | `string` | n/a | yes |
 | <a name="input_allow_ssh_from_google_ui"></a> [allow\_ssh\_from\_google\_ui](#input\_allow\_ssh\_from\_google\_ui) | (Optional) Determines if SSH access is allowed from the Google UI.<br/><br/>ex:<pre>allow_ssh_from_google_ui = true</pre> | `bool` | `false` | no |
 | <a name="input_anyscale_access_role_description"></a> [anyscale\_access\_role\_description](#input\_anyscale\_access\_role\_description) | (Optional) The description of the Anyscale IAM access role.<br/><br/>ex:<pre>anyscale_access_role_description = "Anyscale Cross Account Access"</pre> | `string` | `"Anyscale Cross Account Access Role"` | no |
@@ -222,6 +228,7 @@ None
 | <a name="input_anyscale_memorystore_name"></a> [anyscale\_memorystore\_name](#input\_anyscale\_memorystore\_name) | (Optional - forces new resource) Memorystore Name<br/><br/>The name of the Memorystore instance used for Anyscale Services Head Node HA.<br/><br/>If left `null`, will default to `anyscale_memorystore_name_prefix`.<br/>If provided, overrides the `anyscale_memorystore_name_prefix` variable.<br/><br/>ex:<pre>anyscale_memorystore_name = "anyscale-memorystore"</pre> | `string` | `null` | no |
 | <a name="input_anyscale_memorystore_name_prefix"></a> [anyscale\_memorystore\_name\_prefix](#input\_anyscale\_memorystore\_name\_prefix) | (Optional - forces new resource) Memorystore Name Prefix<br/><br/>Creates a unique Memorystore instance name beginning with the specified prefix.<br/>If `anyscale_memorystore_name` is provided, it will override this variable.<br/><br/>Because it is the prefix, it can end in a hyphen as it will have a random suffix appended to it.<br/>The variable `common_prefix` is a fall-back prefix if this is not provided.<br/><br/>ex:<pre>anyscale_memorystore_name_prefix = "anyscale-memorystore"</pre> | `string` | `null` | no |
 | <a name="input_anyscale_project_billing_account"></a> [anyscale\_project\_billing\_account](#input\_anyscale\_project\_billing\_account) | (Optional) Google Billing Account ID.<br/><br/>This is required if creating a new project.<br/><br/>ex:<pre>anyscale_project_billing_account = "123456-123456-123456"</pre> | `string` | `null` | no |
+| <a name="input_anyscale_project_deletion_policy"></a> [anyscale\_project\_deletion\_policy](#input\_anyscale\_project\_deletion\_policy) | (Optional) The deletion policy for the Google Project created by this module.<br/><br/>- `DELETE` deletes the project on `terraform destroy` or when a change replaces it.<br/>- `ABANDON` removes the project from Terraform state without deleting it, on `terraform destroy` and on a replacement. The old project stays in Google Cloud, unmanaged, and can still be billed.<br/>- `PREVENT` makes Terraform return an error instead of deleting the project. The error comes during the apply or destroy, not in the plan, so other resources may already be deleted by then.<br/><br/>Terraform uses the policy saved in state by the last apply. To change it, apply the new policy on its own before a `terraform destroy` or a change that replaces the project.<br/><br/>This has no effect on a project that already existed when `existing_project_id` is set. If this module already manages a project and you switch to `existing_project_id`, Terraform removes the managed project according to the policy saved in state.<br/><br/>Default is `DELETE`.<br/><br/>ex:<pre>anyscale_project_deletion_policy = "ABANDON"</pre> | `string` | `"DELETE"` | no |
 | <a name="input_anyscale_project_folder_id"></a> [anyscale\_project\_folder\_id](#input\_anyscale\_project\_folder\_id) | (Optional) The ID of a Google Cloud Folder.<br/><br/>Conflicts with `anyscale_project_organization_id`. If `anyscale_project_folder_id` is provided, it will be used and `anyscale_project_organization_id` will be ignored.<br/><br/>Changing this forces the project to be migrated to the newly specified folder.<br/><br/>ex:<pre>anyscale_project_folder_id = "1234567890"</pre> | `string` | `null` | no |
 | <a name="input_anyscale_project_labels"></a> [anyscale\_project\_labels](#input\_anyscale\_project\_labels) | (Optional) Project labels.<br/><br/>A map of labels to be added to the Anyscale Project.<br/><br/>ex:<pre>anyscale_project_labels = {<br/>  application = "Anyscale",<br/>  environment = "prod"<br/>}</pre>Default is an empty map. | `map(string)` | `{}` | no |
 | <a name="input_anyscale_project_name"></a> [anyscale\_project\_name](#input\_anyscale\_project\_name) | (Optional) Google Project name.<br/><br/>Google Project Name to create.<br/><br/>ex:<pre>anyscale_project_name = "anyscale-project"</pre> | `string` | `null` | no |
@@ -276,7 +283,7 @@ None
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_cloudstorage_bucket_name"></a> [cloudstorage\_bucket\_name](#output\_cloudstorage\_bucket\_name) | The Google Cloud Storage bucket name. |
 | <a name="output_cloudstorage_bucket_selflink"></a> [cloudstorage\_bucket\_selflink](#output\_cloudstorage\_bucket\_selflink) | The Google Cloud Storage self link. |
 | <a name="output_cloudstorage_bucket_url"></a> [cloudstorage\_bucket\_url](#output\_cloudstorage\_bucket\_url) | The Google Cloud Storage url for the bucket. Will be in the format `gs://<bucket-name>`. |
@@ -322,10 +329,4 @@ None
 
 <!-- References -->
 [Terraform]: https://www.terraform.io
-[OpenTofu]: https://opentofu.org/
 [Issues]: https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/issues
-[badge-build]: https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/workflows/CI/CD%20Pipeline/badge.svg
-[badge-terraform]: https://img.shields.io/badge/terraform-1.x%20-623CE4.svg?logo=terraform
-[badge-opentofu]: https://img.shields.io/badge/opentofu-1.x%20-623CE4.svg?logo=terraform
-[badge-tf-google]: https://img.shields.io/badge/Google-5.+-F8991D.svg?logo=terraform
-[build-status]: https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/actions

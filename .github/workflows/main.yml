@@ -8,16 +8,142 @@ on:
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
-permissions: read-all
+permissions:
+  contents: read
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
-  # This workflow contains a single job called "build"
-  unit-tests:
+  terraform-fmt:
+    name: Terraform fmt
     runs-on: ubuntu-latest
-    name: Terraform Unit Tests
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Run unit tests
-        run: echo "Unit tests (not active)"
+        with:
+          persist-credentials: false
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+      - name: Check formatting
+        run: terraform fmt -check -diff -recursive
+
+  terraform-validate:
+    name: Terraform validate (${{ matrix.terraform }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest version every module works on, and the newest release.
+        terraform: ["1.9.0", "latest"]
+    env:
+      # Lock files aren't committed, so the cache needs the second setting to be used.
+      TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.terraform-plugin-cache
+      TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ matrix.terraform }}
+          terraform_wrapper: false
+      # Covers the root module, sub-modules, examples, and test configurations.
+      # Nothing here needs Google Cloud credentials or creates resources.
+      - name: Init and validate every configuration
+        run: |
+          mkdir -p "${TF_PLUGIN_CACHE_DIR}"
+          failed=()
+          while IFS= read -r dir; do
+            echo "::group::${dir}"
+            if ! terraform -chdir="${dir}" init -backend=false -input=false ||
+              ! terraform -chdir="${dir}" validate; then
+              failed+=("${dir}")
+            fi
+            echo "::endgroup::"
+          done < <(git ls-files '*.tf' | xargs -n1 dirname | sort -u)
+          if [[ "${#failed[@]}" -gt 0 ]]; then
+            printf '::error::Failed in %s\n' "${failed[@]}"
+            exit 1
+          fi
+
+  trivy:
+    name: Trivy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Dependabot doesn't update this pin. Change the version and checksum together.
+      - name: Install Trivy
+        env:
+          VERSION: "0.77.0"
+          SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+        run: |
+          archive="trivy_${VERSION}_Linux-64bit.tar.gz"
+          cd "${RUNNER_TEMP}"
+          curl -sSfLO "https://github.com/aquasecurity/trivy/releases/download/v${VERSION}/${archive}"
+          echo "${SHA256}  ${archive}" | sha256sum -c -
+          tar -xzf "${archive}" trivy
+      # The pre-commit hook's arguments, plus --tf-exclude-downloaded-modules, on the
+      # whole repository.
+      # --skip-check-update keeps to the rules built into the pinned version, so a
+      # new upstream rule can't fail an unrelated PR.
+      - name: Check for misconfigurations
+        run: |
+          "${RUNNER_TEMP}/trivy" config . --exit-code=1 \
+            --quiet --tf-exclude-downloaded-modules \
+            --skip-dirs="**/.terraform" --skip-dirs=".crystl" --skip-dirs=".claude" \
+            --skip-check-update --skip-version-check --disable-telemetry
+      # The pre-commit hooks don't do this.
+      - name: Check for secrets
+        if: ${{ !cancelled() }}
+        run: |
+          # Trivy ignores a missing config file without saying so.
+          test -f .github/trivy-secret.yaml
+          "${RUNNER_TEMP}/trivy" filesystem . --scanners secret --exit-code=1 \
+            --secret-config .github/trivy-secret.yaml \
+            --skip-version-check --disable-telemetry
+
+  checkov:
+    name: Checkov
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      # Dependabot doesn't update this pin. Change the version and checksum together.
+      - name: Install Checkov
+        env:
+          VERSION: "3.4.18"
+          SHA256: 0339bcfb70a2129dd5b55bc2810a6b9c351237aea39fba1492b5f93fb45dbe72
+        run: |
+          # It has to be the wheel. A build from the source archive has no graph
+          # checks and doesn't say so (bridgecrewio/checkov issue 7724).
+          wheel="checkov-${VERSION}-py3-none-any.whl"
+          cd "${RUNNER_TEMP}"
+          python -m pip download --no-deps --only-binary=:all: "checkov==${VERSION}"
+          echo "${SHA256}  ${wheel}" | sha256sum -c -
+          python -m pip install "./${wheel}"
+      - name: Make sure the graph checks are installed
+        run: |
+          # CKV2_GCP_1 is a graph check. Some other CKV2 checks are listed without them.
+          checkov --list --framework terraform > "${RUNNER_TEMP}/checks.txt"
+          if ! grep -q 'CKV2_GCP_1 ' "${RUNNER_TEMP}/checks.txt"; then
+            echo "::error::This Checkov install has no graph checks"
+            exit 1
+          fi
+      - name: Run Checkov
+        env:
+          # Otherwise which module instances get checked varies from run to run.
+          PYTHONHASHSEED: "0"
+        run: checkov -d . --quiet

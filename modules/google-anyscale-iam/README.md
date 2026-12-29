@@ -1,6 +1,10 @@
-[![Build Status][badge-build]][build-status]
-[![Terraform Version][badge-terraform]](https://github.com/hashicorp/terraform/releases)
-[![Google Provider Version][badge-tf-google]](https://github.com/terraform-providers/terraform-provider-google/releases)
+<!-- The Terraform Registry puts every image on its own line unless it has this inline style. -->
+<p>
+  <a href="https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/actions"><img style="display:inline" alt="Build Status" src="https://img.shields.io/github/actions/workflow/status/anyscale/terraform-google-anyscale-cloudfoundation-modules/main.yml?style=for-the-badge"></a>
+  <a href="https://github.com/hashicorp/terraform/releases"><img style="display:inline" alt="Terraform Version" src="https://img.shields.io/badge/terraform-1.9.x+%20-623CE4.svg?logo=terraform&amp;style=for-the-badge&amp;labelColor=DDDDDD"></a>
+  <a href="https://github.com/terraform-providers/terraform-provider-google/releases"><img style="display:inline" alt="Google Provider Version" src="https://img.shields.io/badge/Google-5.x-F8991D.svg?logo=terraform&amp;style=for-the-badge&amp;labelColor=DDDDDD"></a>
+</p>
+
 # google-anyscale-iam
 
 This sub-module creates IAM related resources required for the Anyscale Platform. It should be used from the [root module](../../README.md).
@@ -9,17 +13,17 @@ This sub-module creates IAM related resources required for the Anyscale Platform
 ## Requirements
 
 | Name | Version |
-|------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.0 |
-| <a name="requirement_google"></a> [google](#requirement\_google) | >= 5.0, < 7.0 |
+| ---- | ------- |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0 |
+| <a name="requirement_google"></a> [google](#requirement\_google) | ~> 5.41 |
 | <a name="requirement_random"></a> [random](#requirement\_random) | ~> 3.0 |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_google"></a> [google](#provider\_google) | 5.44.1 |
-| <a name="provider_random"></a> [random](#provider\_random) | 3.6.3 |
+| ---- | ------- |
+| <a name="provider_google"></a> [google](#provider\_google) | ~> 5.41 |
+| <a name="provider_random"></a> [random](#provider\_random) | ~> 3.0 |
 
 ## Modules
 
@@ -28,7 +32,7 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [google_iam_workload_identity_pool.anyscale_pool](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/iam_workload_identity_pool) | resource |
 | [google_iam_workload_identity_pool_provider.anyscale_pool](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/iam_workload_identity_pool_provider) | resource |
 | [google_project_iam_binding.gke_cluster_service_account](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/project_iam_binding) | resource |
@@ -47,7 +51,7 @@ No modules.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_anyscale_org_id"></a> [anyscale\_org\_id](#input\_anyscale\_org\_id) | (Required) Anyscale Organization ID | `string` | n/a | yes |
 | <a name="input_anyscale_access_aws_account_id"></a> [anyscale\_access\_aws\_account\_id](#input\_anyscale\_access\_aws\_account\_id) | (Optional) The AWS account ID to grant access to. This will be overridden by `workload_anyscale_aws_account_id`. Default is `525325868955`. | `string` | `"525325868955"` | no |
 | <a name="input_anyscale_access_role_description"></a> [anyscale\_access\_role\_description](#input\_anyscale\_access\_role\_description) | (Optional) Anyscale IAM access role description.<br/><br/>ex:<pre>anyscale_access_role_description = "Anyscale access role"</pre> | `string` | `"Anyscale access role"` | no |
@@ -70,7 +74,7 @@ No modules.
 | <a name="input_enable_anyscale_cluster_logging_monitoring"></a> [enable\_anyscale\_cluster\_logging\_monitoring](#input\_enable\_anyscale\_cluster\_logging\_monitoring) | (Optional) Determines whether to grant the Cluster Node access to the monitoring and logging.<br/><br/>ex:<pre>enable_anyscale_cluster_logging_monitoring = true</pre> | `bool` | `false` | no |
 | <a name="input_enable_gke_cluster_logging_monitoring"></a> [enable\_gke\_cluster\_logging\_monitoring](#input\_enable\_gke\_cluster\_logging\_monitoring) | (Optional) Determines whether to grant the GKE Cluster service account access to the monitoring and logging.<br/><br/>ex:<pre>enable_gke_cluster_logging_monitoring = true</pre> | `bool` | `false` | no |
 | <a name="input_enable_random_name_suffix"></a> [enable\_random\_name\_suffix](#input\_enable\_random\_name\_suffix) | (Optional) Determines if a suffix of random characters will be added to the Anyscale resources.<br/>Default is `true` | `bool` | `true` | no |
-| <a name="input_existing_anyscale_access_role_name"></a> [existing\_anyscale\_access\_role\_name](#input\_existing\_anyscale\_access\_role\_name) | (Optional) The name of an existing Anyscale IAM access role to use.<br/><br/>If provided, will skip creating the Anyscale access role.<br/><br/>ex:<pre>existing_anyscale_access_role_name = "projects/1234567890/roles/anyscale_access_role"</pre> | `string` | `null` | no |
+| <a name="input_existing_anyscale_access_role_name"></a> [existing\_anyscale\_access\_role\_name](#input\_existing\_anyscale\_access\_role\_name) | (Optional) The name of an existing Anyscale IAM access role to use.<br/><br/>Only used when `create_anyscale_access_role` is `false`. Otherwise the module creates and uses its own role.<br/><br/>ex:<pre>create_anyscale_access_role        = false<br/>existing_anyscale_access_role_name = "projects/1234567890/roles/anyscale_access_role"</pre> | `string` | `null` | no |
 | <a name="input_existing_workload_identity_provider_name"></a> [existing\_workload\_identity\_provider\_name](#input\_existing\_workload\_identity\_provider\_name) | (Optional) The name of an existing workload identity provider to use.<br/><br/>If provided, will skip creating the workload identity pool and provider.<br/><br/>You can retrieve the name of an existing Workload Identity Provider by running the following command:<pre>gcloud iam workload-identity-pools providers list --location global --workload-identity-pool anyscale-access-pool</pre>ex:<pre>existing_workload_identity_provider_name = "projects/1234567890/locations/global/workloadIdentityPools/anyscale-access-pool/providers/anyscale-access-provider"</pre><pre></pre> | `string` | `null` | no |
 | <a name="input_gke_cluster_service_acct_description"></a> [gke\_cluster\_service\_acct\_description](#input\_gke\_cluster\_service\_acct\_description) | (Optional) GKE Cluster service account description.<br/><br/>If this is `null` the description will be set to `Anyscale GKE cluster Service Account` in a local variable.<br/><br/>ex:<pre>gke_cluster_sa_description = "Anyscale GKE cluster Service Account"</pre> | `string` | `null` | no |
 | <a name="input_gke_cluster_service_acct_name"></a> [gke\_cluster\_service\_acct\_name](#input\_gke\_cluster\_service\_acct\_name) | (Optional, forces creation of new resource) The name of the GKE Cluster service account.<br/><br/>Overrides `gke_cluster_service_acct_name_prefix`.<br/><br/>ex:<pre>gke_cluster_service_acct_name = "gke-cluster-service-acct"</pre> | `string` | `null` | no |
@@ -88,7 +92,7 @@ No modules.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_iam_anyscale_access_service_acct_email"></a> [iam\_anyscale\_access\_service\_acct\_email](#output\_iam\_anyscale\_access\_service\_acct\_email) | Anyscale control plane service account email |
 | <a name="output_iam_anyscale_access_service_acct_id"></a> [iam\_anyscale\_access\_service\_acct\_id](#output\_iam\_anyscale\_access\_service\_acct\_id) | Anyscale control plane service account ID |
 | <a name="output_iam_anyscale_access_service_acct_member"></a> [iam\_anyscale\_access\_service\_acct\_member](#output\_iam\_anyscale\_access\_service\_acct\_member) | Anyscale control plane service account member in the form of `serviceAccount:{email}` |
@@ -104,11 +108,3 @@ No modules.
 | <a name="output_iam_workload_identity_provider_id"></a> [iam\_workload\_identity\_provider\_id](#output\_iam\_workload\_identity\_provider\_id) | Anyscale control plane workload identity provider ID |
 | <a name="output_iam_workload_identity_provider_name"></a> [iam\_workload\_identity\_provider\_name](#output\_iam\_workload\_identity\_provider\_name) | Anyscale control plane workload identity provider name |
 <!-- END_TF_DOCS -->
-
-<!-- References -->
-[Terraform]: https://www.terraform.io
-[Issues]: https://github.com/anyscale/sa-terraform-google-cloudfoundation-modules/issues
-[badge-build]: https://github.com/anyscale/sa-terraform-google-cloudfoundation-modules/workflows/CI/CD%20Pipeline/badge.svg
-[badge-terraform]: https://img.shields.io/badge/terraform-1.x%20-623CE4.svg?logo=terraform
-[badge-tf-aws]: https://img.shields.io/badge/AWS-5.+-F8991D.svg?logo=terraform
-[build-status]: https://github.com/anyscale/sa-terraform-google-cloudfoundation-modules/actions

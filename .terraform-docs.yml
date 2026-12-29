@@ -2,3 +2,7 @@ formatter: md
 sort:
   enabled: true
   by: required
+settings:
+  # Lock files aren't committed. Reading a local one would put that machine's
+  # exact provider versions in the README.
+  lockfile: false

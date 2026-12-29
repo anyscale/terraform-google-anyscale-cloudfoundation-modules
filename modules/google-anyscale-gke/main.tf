@@ -80,6 +80,9 @@ resource "random_shuffle" "available_zones" {
 }
 
 
+# The default node pool is removed unless remove_default_node_pool is false. Autoscaled nodes use
+# gke_cluster_gcp_iam_service_account; set it so they don't run as the default service account.
+#trivy:ignore:GCP-0050
 resource "google_container_cluster" "anyscale_dataplane_standard" {
   # checkov:skip=CKV_GCP_61: VPC Flow logs not configured in this module
   # checkov:skip=CKV_GCP_65: 'RBAC Controls' not implemented in this module.
@@ -107,8 +110,8 @@ resource "google_container_cluster" "anyscale_dataplane_standard" {
   dynamic "network_policy" {
     for_each = var.gke_network_policy != null ? [var.gke_network_policy] : []
     content {
-      enabled  = cluster_network_policy.value.enabled
-      provider = cluster_network_policy.value.provider
+      enabled  = network_policy.value.enabled
+      provider = network_policy.value.provider
     }
   }
 

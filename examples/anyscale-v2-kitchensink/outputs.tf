@@ -20,11 +20,11 @@ output "registration_command" {
 
 output "anyscale_cloud_resource_yaml" {
   description = <<-EOF
-    Anyscale cloud resource YAML configuration for Google Cloud Platform with shared VPC.
+    Anyscale cloud resource YAML configuration for Google Cloud Platform.
     This output can be saved to a file and used with `anyscale cloud resource create` command.
     The name is auto-generated as vm-gcp-$${var.anyscale_google_region} but can be updated in the YAML file if needed.
   EOF
-  value = <<-EOT
+  value       = <<-EOT
 name: vm-gcp-${var.anyscale_google_region}
 provider: GCP
 compute_stack: VM

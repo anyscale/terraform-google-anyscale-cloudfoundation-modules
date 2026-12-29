@@ -273,9 +273,9 @@ variable "public_subnet_flow_log_config" {
     ex:
     ```
     public_subnet_flow_log_config = {
-      aggregation_interval = "INTERVAL_5_SEC"
-      flow_sampling        = 0.5
-      metadata             = "INCLUDE_ALL_METADATA"
+      subnet_flow_logs_interval = "INTERVAL_5_SEC"
+      subnet_flow_logs_sampling = "0.5"
+      subnet_flow_logs_metadata = "INCLUDE_ALL_METADATA"
     }
     ```
   EOT
@@ -423,9 +423,9 @@ variable "private_subnet_flow_log_config" {
     ex:
     ```
     private_subnet_flow_log_config = {
-      aggregation_interval = "INTERVAL_5_SEC"
-      flow_sampling        = 0.5
-      metadata             = "INCLUDE_ALL_METADATA"
+      subnet_flow_logs_interval = "INTERVAL_5_SEC"
+      subnet_flow_logs_sampling = "0.5"
+      subnet_flow_logs_metadata = "INCLUDE_ALL_METADATA"
     }
     ```
 

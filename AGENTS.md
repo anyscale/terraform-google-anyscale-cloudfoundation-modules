@@ -10,6 +10,7 @@ Terraform modules that build the Google Cloud resources an Anyscale Cloud runs o
 - `test/`: end-to-end configurations and a Python script that registers a real Anyscale Cloud.
 - `.crystl/heroes/`: agent role definitions.
 - `.crystl/scripts/court-up.sh`: starts, restarts, or stops the Crystl Court defined in `.crystl/court.json`.
+- `.crystl/scripts/watch-hand.sh`: prints status changes of the court's hand and the workers it leads, and their reports to it, and through `watch-github.sh` this repository's pull requests, CI results, and release tags. Read-only.
 
 ## Always follow
 
@@ -39,13 +40,15 @@ Say in the PR what an existing user will see in `terraform plan`. Raise these wi
 
 ## Checks
 
-The GitHub Actions test job is a placeholder, so a green check proves nothing. Run these locally and say which ones you ran:
+GitHub Actions runs `fmt`, and `validate` on every configuration, for each PR. Run these locally before pushing and say which ones you ran:
 
 ```bash
 terraform fmt -check -recursive
 terraform init -backend=false && terraform validate   # in the root, each module you touched, and an affected example
 pre-commit run --files <changed files>                # needs tflint, terraform-docs, trivy, checkov, and tfupdate
 ```
+
+CI also runs Trivy (misconfigurations and secrets) and Checkov on the whole repository, and a new finding fails the job. Their versions are pinned in `.github/workflows/main.yml`.
 
 <!-- crystl-cli:begin v2.338.0 -->
 ## Crystl CLI (agent-callable)
