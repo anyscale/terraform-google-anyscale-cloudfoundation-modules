@@ -49,6 +49,13 @@ MAIN_ROOT="$(cd "${GIT_DIR_COMMON}/.." && pwd)"
 COURT_JSON="${MAIN_ROOT}/.crystl/court.json"
 [[ -f "${COURT_JSON}" ]] || { echo "${COURT_JSON} not found" >&2; exit 1; }
 
+# Check the goal before anything is closed. Stopping the court doesn't need one.
+GOAL="$(jq -r --arg profile "${PROFILE}" '.profiles[$profile].goal | strings | select(test("\\S"))' "${COURT_JSON}")"
+if [[ "${DOWN}" -eq 0 && -z "${GOAL}" ]]; then
+  echo "No goal for the ${PROFILE} profile in ${COURT_JSON}" >&2
+  exit 1
+fi
+
 GEMS="$(crystl gems --json)"
 GEM="$(jq -r --arg path "${MAIN_ROOT}" 'first(.gems[] | select(.path == $path) | .id) // empty' <<<"${GEMS}")"
 if [[ -z "${GEM}" ]]; then
@@ -91,7 +98,7 @@ if [[ "${DRY_RUN}" -eq 1 ]]; then
   if [[ -n "${SEATS}" ]]; then cut -d' ' -f2- <<<"${SEATS}"; else echo "none"; fi
   if [[ "${DOWN}" -eq 0 ]]; then
     echo "==> Then:"
-    crystl court convene --gem "${GEM}" --profile "${PROFILE}" --dry-run
+    crystl court convene "${GOAL}" --gem "${GEM}" --profile "${PROFILE}" --dry-run
   fi
   exit 0
 fi
@@ -121,7 +128,7 @@ fi
 
 if [[ "${DOWN}" -eq 0 ]]; then
   echo "==> Convening the court"
-  crystl court convene --gem "${GEM}" --profile "${PROFILE}"
+  crystl court convene "${GOAL}" --gem "${GEM}" --profile "${PROFILE}"
 fi
 
 crystl court status --gem "${GEM}"
