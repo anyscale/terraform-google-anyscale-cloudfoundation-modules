@@ -139,7 +139,7 @@ terraform destroy -var-file="terraform.tfvars"
 ```
 Type 'yes' when prompted to confirm the resource destruction.
 
-`terraform destroy` also deletes the Google Project the module created, unless `anyscale_project_deletion_policy` is set to `PREVENT` or `ABANDON`.
+`terraform destroy` also deletes the Google Project the module created. To keep the project, add `anyscale_project_deletion_policy = "ABANDON"` to the `google_anyscale_v2_commonname` module block in the example's `main.tf` (`terraform.tfvars` only sets the example's own variables) and run `terraform apply` before `terraform destroy`. The project stays in Google Cloud, unmanaged and still billed.
 
 ## Conclusion
 In this guide, we have covered how to set up and use Terraform with the Google Cloud Provider from a local laptop. We used the Anyscale Google Cloudfoundation module to create resources based on the Anyscale-v2-commonname example. Now you can create and manage your infrastructure on Google Cloud using Terraform and the Anyscale module.
