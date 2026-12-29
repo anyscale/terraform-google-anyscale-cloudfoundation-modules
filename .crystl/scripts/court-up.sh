@@ -49,7 +49,7 @@ COURT_JSON="${MAIN_ROOT}/.crystl/court.json"
 [[ -f "${COURT_JSON}" ]] || { echo "${COURT_JSON} not found" >&2; exit 1; }
 
 # Check the goal before anything is closed. Stopping the court doesn't need one.
-GOAL="$(jq -r --arg profile "${PROFILE}" '.profiles[$profile].goal // empty' "${COURT_JSON}")"
+GOAL="$(jq -r --arg profile "${PROFILE}" '.profiles[$profile].goal | strings | select(test("\\S"))' "${COURT_JSON}")"
 if [[ "${DOWN}" -eq 0 && -z "${GOAL}" ]]; then
   echo "No goal for the ${PROFILE} profile in ${COURT_JSON}" >&2
   exit 1
