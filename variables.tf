@@ -929,6 +929,8 @@ variable "anyscale_bucket_lifecycle_rules" {
 
     Format is the same as described in the [GCP provider documentation](https://www.terraform.io/docs/providers/google/r/storage_bucket.html#lifecycle_rule) except `condition.matches_storage_class` should be a comma delimited string.
 
+    `condition.send_age_if_zero` defaults to `"true"`, which keeps the Google provider 5.x behavior: `age = 0` is sent, even when `age` is omitted. Set it to `"false"` to leave out a zero age. Keep `"true"` when `age = 0` is the rule's only condition; otherwise the API rejects the rule.
+
     ex:
     ```
     anyscale_bucket_lifecycle_rules = [
@@ -953,6 +955,7 @@ variable "anyscale_bucket_lifecycle_rules" {
 
     # Object with keys:
     # - age - (Optional) Minimum age of an object in days to satisfy this condition.
+    # - send_age_if_zero - (Optional) "true" (the default) or "false". Keep it "true" when `age = 0` is the rule's only condition.
     # - created_before - (Optional) Creation date of an object in RFC 3339 (e.g. 2017-06-13) to satisfy this condition.
     # - with_state - (Optional) Match to live and/or archived objects. Supported values include: "LIVE", "ARCHIVED", "ANY".
     # - matches_storage_class - (Optional) Comma delimited string for storage class of objects to satisfy this condition. Supported values include: MULTI_REGIONAL, REGIONAL, NEARLINE, COLDLINE, STANDARD, DURABLE_REDUCED_AVAILABILITY.
