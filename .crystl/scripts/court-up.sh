@@ -8,8 +8,8 @@
 #
 # Goals and officers come from .crystl/court.json. The crown and the hand are
 # .crystl/heroes/crown.json and hand.json, which override Crystl's built-in ones.
-# Crystl 2.339.0 passes on a hero file's charter but not its instructions, so the
-# crown's charter tells it to read them. Isolated worktrees are never closed,
+# Crystl 2.339.0 passes on a hero file's charter but not its instructions, so each
+# hero's charter tells it to read them. Isolated worktrees are never closed,
 # because they may hold unmerged work.
 set -euo pipefail
 
