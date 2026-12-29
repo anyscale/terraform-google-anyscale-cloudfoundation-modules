@@ -35,9 +35,13 @@ resource "google_service_account" "gke_cluster_service_account" {
   project     = var.anyscale_project_id
 }
 
-resource "google_project_iam_binding" "gke_cluster_service_account" {
+# Additive: grants this account each role without taking the role over, so the
+# cluster node service account and any member granted outside this module keep
+# their access.
+resource "google_project_iam_member" "gke_cluster_service_account" {
   for_each = local.gke_cluster_sa_enabled ? toset(local.gke_cluster_roles) : []
-  role     = each.key
-  project  = var.anyscale_project_id
-  members  = ["serviceAccount:${google_service_account.gke_cluster_service_account[0].email}"]
+
+  role    = each.key
+  project = var.anyscale_project_id
+  member  = google_service_account.gke_cluster_service_account[0].member
 }
