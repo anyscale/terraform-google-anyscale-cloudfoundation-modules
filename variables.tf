@@ -661,33 +661,68 @@ variable "anyscale_vpc_create_natgw" {
 
 variable "anyscale_vpc_nat_min_ports_per_vm" {
   description = <<-EOT
-    (Optional) Minimum number of NAT ports allocated to each VM.
+    (Optional) Minimum number of NAT ports allocated to each VM. Only applies when the module creates the NAT gateway (a new VPC with `anyscale_vpc_private_subnet_cidr` set).
+
+    - When dynamic port allocation is disabled, this is the fixed number of ports allocated to each VM. Decreasing this value breaks established connections.
+    - When dynamic port allocation is enabled, the value must be a power of two between 32 and 32768.
+    - Increasing this value may result in additional external NAT IP addresses being allocated.
 
     ex:
     ```
-    anyscale_vpc_nat_min_ports_per_vm = "1024"
+    anyscale_vpc_nat_min_ports_per_vm = 1024
     ```
   EOT
-  type        = string
-  default     = "32"
+  type        = number
+  default     = 32
+
+  validation {
+    condition     = var.anyscale_vpc_nat_min_ports_per_vm >= 32 && var.anyscale_vpc_nat_min_ports_per_vm == floor(var.anyscale_vpc_nat_min_ports_per_vm)
+    error_message = "The `anyscale_vpc_nat_min_ports_per_vm` value must be a whole number of at least 32."
+  }
+
+  validation {
+    condition = (
+      !var.anyscale_vpc_nat_enable_dynamic_port_allocation ||
+      (var.anyscale_vpc_nat_min_ports_per_vm <= 32768 && contains([for i in range(0, 16) : pow(2, i)], var.anyscale_vpc_nat_min_ports_per_vm))
+    )
+    error_message = "When `anyscale_vpc_nat_enable_dynamic_port_allocation` is true, `anyscale_vpc_nat_min_ports_per_vm` must be a power of two between 32 and 32768."
+  }
 }
 
 variable "anyscale_vpc_nat_max_ports_per_vm" {
   description = <<-EOT
-    (Optional) Maximum number of NAT ports allocated to each VM. Only used when `anyscale_vpc_nat_enable_dynamic_port_allocation` is true.
+    (Optional) Maximum number of NAT ports allocated to each VM. Only applies when the module creates the NAT gateway (a new VPC with `anyscale_vpc_private_subnet_cidr` set).
+
+    - When dynamic port allocation is enabled, the value must be a power of two between 64 and 65536 and greater than `anyscale_vpc_nat_min_ports_per_vm`.
+    - Decreasing this value will break existing NAT connections.
 
     ex:
     ```
-    anyscale_vpc_nat_max_ports_per_vm = "8192"
+    anyscale_vpc_nat_max_ports_per_vm = 8192
     ```
   EOT
-  type        = string
-  default     = "65536"
+  type        = number
+  default     = 65536
+
+  validation {
+    condition = (
+      !var.anyscale_vpc_nat_enable_dynamic_port_allocation ||
+      (
+        var.anyscale_vpc_nat_max_ports_per_vm > var.anyscale_vpc_nat_min_ports_per_vm &&
+        contains([for i in range(6, 17) : pow(2, i)], var.anyscale_vpc_nat_max_ports_per_vm)
+      )
+    )
+    error_message = "When `anyscale_vpc_nat_enable_dynamic_port_allocation` is true, `anyscale_vpc_nat_max_ports_per_vm` must be a power of two between 64 and 65536 and greater than `anyscale_vpc_nat_min_ports_per_vm`."
+  }
 }
 
 variable "anyscale_vpc_nat_enable_dynamic_port_allocation" {
   description = <<-EOT
-    (Optional) Determines if the NAT allocates ports to each VM dynamically.
+    (Optional) Determines if the NAT allocates ports to each VM dynamically. Only applies when the module creates the NAT gateway (a new VPC with `anyscale_vpc_private_subnet_cidr` set).
+
+    - New connections may time out while additional ports are allocated to a VM, which can impact cluster startup.
+    - Consider increasing `anyscale_vpc_nat_min_ports_per_vm` when enabling dynamic port allocation.
+    - Disabling dynamic port allocation will break existing NAT connections.
 
     ex:
     ```
@@ -697,7 +732,6 @@ variable "anyscale_vpc_nat_enable_dynamic_port_allocation" {
   type        = bool
   default     = false
 }
-
 
 # --------------------------------------------
 # Anyscale VPC Firewall Variables
