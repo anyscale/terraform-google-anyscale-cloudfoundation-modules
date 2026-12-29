@@ -14,6 +14,7 @@
 from datetime import datetime
 import re
 import subprocess
+import sys
 import argparse
 import boto3
 from google.cloud import storage
@@ -137,6 +138,42 @@ def _terraform_destroy(tf: Terraform, variables: dict):
     except Exception as e:
         logger.error(f"Error running terraform destroy: {e}")
         raise e
+
+
+def _anyscale_cloud_register(provider: str, cloud_name: str, options: dict):
+    """Register a cloud with `anyscale cloud register`.
+
+    Uses the CLI of the Python running this script. Options with no value are
+    left out, so the CLI reports the ones it needs. Raises if registration fails.
+    """
+    command = [
+        sys.executable,
+        "-u",  # Unbuffered, so the CLI output is logged as it arrives.
+        "-m",
+        "anyscale.scripts",
+        "cloud",
+        "register",
+        f"--provider={provider}",
+        f"--name={cloud_name}",
+        "--yes",
+        "--skip-verifications",
+    ]
+    command += [f"--{key}={value}" for key, value in options.items() if value]
+
+    with subprocess.Popen(
+        command,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    ) as process:
+        for line in process.stdout:
+            logger.info(line.rstrip())
+
+    if process.returncode != 0:
+        raise RuntimeError(
+            f"anyscale cloud register exited with code {process.returncode}"
+        )
 
 
 def _anyscale_cloud_verify(cloud_controller: CloudController, cloud_name: str):
@@ -317,24 +354,19 @@ def start_aws_test(branch_name: str, local_path: str):
             )
             try:
                 cloud_controller = CloudController()
-                cloud_controller.register_aws_cloud(
-                    region=stdout_dict.get("region"),
-                    name=cloud_name,
-                    vpc_id=stdout_dict.get("vpc-id"),
-                    subnet_ids=stdout_dict.get("subnet-ids").split(","),
-                    efs_id=stdout_dict.get("efs-id"),
-                    anyscale_iam_role_id=stdout_dict.get("anyscale-iam-role-id"),
-                    instance_iam_role_id=stdout_dict.get("instance-iam-role-id"),
-                    security_group_ids=stdout_dict.get("security-group-ids").split(","),
-                    s3_bucket_id=s3_bucket_id,
-                    # Changed functional_verify to `None` to
-                    # allow Anyscale resources time to be created.
-                    functional_verify=None,
-                    private_network=False,
-                    cluster_management_stack_version="v2",
-                    memorydb_cluster_id=None,
-                    yes=True,
-                    skip_verifications=True,
+                _anyscale_cloud_register(
+                    "aws",
+                    cloud_name,
+                    {
+                        "region": stdout_dict.get("region"),
+                        "vpc-id": stdout_dict.get("vpc-id"),
+                        "subnet-ids": stdout_dict.get("subnet-ids"),
+                        "file-storage-id": stdout_dict.get("efs-id"),
+                        "anyscale-iam-role-id": stdout_dict.get("anyscale-iam-role-id"),
+                        "instance-iam-role-id": stdout_dict.get("instance-iam-role-id"),
+                        "security-group-ids": stdout_dict.get("security-group-ids"),
+                        "cloud-storage-bucket-name": s3_bucket_id,
+                    },
                 )
                 logger.info("  Cloud registered successfully")
                 register_cloud_return_code = 0
@@ -507,33 +539,28 @@ def start_gcp_test(
             bucket_name = stdout_dict.get("cloud-storage-bucket-name")
             try:
                 cloud_controller = CloudController()
-                cloud_controller.register_gcp_cloud(
-                    region=stdout_dict.get("region"),
-                    name=cloud_name,
-                    project_id=stdout_dict.get("project-id"),
-                    vpc_name=stdout_dict.get("vpc-name"),
-                    subnet_names=stdout_dict.get("subnet-names").split(","),
-                    filestore_instance_id=stdout_dict.get("filestore-instance-id"),
-                    filestore_location=stdout_dict.get("filestore-location"),
-                    anyscale_service_account_email=stdout_dict.get(
-                        "anyscale-service-account-email"
-                    ),
-                    instance_service_account_email=stdout_dict.get(
-                        "instance-service-account-email"
-                    ),
-                    provider_id=stdout_dict.get("provider-name"),
-                    firewall_policy_names=stdout_dict.get(
-                        "firewall-policy-names"
-                    ).split(","),
-                    cloud_storage_bucket_name=bucket_name,
-                    # Changed functional_verify=None to
-                    # allow Anyscale Resources time to be created.
-                    functional_verify=None,
-                    private_network=False,
-                    cluster_management_stack_version="v2",
-                    memorystore_instance_name=None,
-                    yes=True,
-                    skip_verifications=True,
+                _anyscale_cloud_register(
+                    "gcp",
+                    cloud_name,
+                    {
+                        "region": stdout_dict.get("region"),
+                        "project-id": stdout_dict.get("project-id"),
+                        "vpc-name": stdout_dict.get("vpc-name"),
+                        "subnet-names": stdout_dict.get("subnet-names"),
+                        "file-storage-id": stdout_dict.get("filestore-instance-id"),
+                        "filestore-location": stdout_dict.get("filestore-location"),
+                        "anyscale-service-account-email": stdout_dict.get(
+                            "anyscale-service-account-email"
+                        ),
+                        "instance-service-account-email": stdout_dict.get(
+                            "instance-service-account-email"
+                        ),
+                        "provider-name": stdout_dict.get("provider-name"),
+                        "firewall-policy-names": stdout_dict.get(
+                            "firewall-policy-names"
+                        ),
+                        "cloud-storage-bucket-name": bucket_name,
+                    },
                 )
                 logger.info("Cloud registered successfully")
                 register_cloud_return_code = 0
