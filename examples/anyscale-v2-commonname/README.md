@@ -19,7 +19,7 @@ Since this creates a new project, the user/role that is executing this example n
 | Name | Version |
 | ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0 |
-| <a name="requirement_google"></a> [google](#requirement\_google) | ~> 5.41 |
+| <a name="requirement_google"></a> [google](#requirement\_google) | ~> 5.43 |
 
 ## Providers
 
