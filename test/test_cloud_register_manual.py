@@ -95,6 +95,21 @@ def _terraform_init(tf: Terraform):
 
 def _terraform_folder(repo_name: str, branch_name: str, local_path: str):
     """Return the folder to run Terraform in, cloning the repo if needed."""
+    # These change what Terraform reads, so the state check could miss resources.
+    overrides = sorted(
+        name
+        for name, value in os.environ.items()
+        if value
+        and (
+            name in ("TF_CLI_ARGS", "TF_WORKSPACE", "TF_DATA_DIR")
+            or name.startswith("TF_CLI_ARGS_")
+        )
+    )
+    if overrides:
+        raise RuntimeError(
+            f"Unset these environment variables and run again: {', '.join(overrides)}"
+        )
+
     if local_path:
         logger.debug("Using local path...")
     else:
