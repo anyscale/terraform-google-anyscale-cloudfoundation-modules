@@ -1,10 +1,9 @@
-[![Build Status][badge-build]][build-status]
-[![Terraform Version][badge-terraform]](https://github.com/hashicorp/terraform/releases)
-[![OpenTofu Version][badge-opentofu]](https://github.com/opentofu/opentofu/releases)
-[![Google Provider Version][badge-tf-google]](https://github.com/terraform-providers/terraform-provider-google/releases)
+[![Build Status][badge-build]][build-status] [![Terraform Version][badge-terraform]](https://github.com/hashicorp/terraform/releases) [![Google Provider Version][badge-tf-google]](https://github.com/terraform-providers/terraform-provider-google/releases)
 
 # Terraform Modules for Anyscale Cloud Foundations on Google
 This repository's [Terraform] modules build the foundational cloud resources needed to run Anyscale in a cloud environment. This module and sub-modules support Google Cloud.
+
+This module requires Terraform v1.9.0 or newer.
 
 **USE AT YOUR OWN RISK**
 
@@ -322,10 +321,8 @@ None
 
 <!-- References -->
 [Terraform]: https://www.terraform.io
-[OpenTofu]: https://opentofu.org/
 [Issues]: https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/issues
-[badge-build]: https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/workflows/CI/CD%20Pipeline/badge.svg
-[badge-terraform]: https://img.shields.io/badge/terraform-1.x%20-623CE4.svg?logo=terraform
-[badge-opentofu]: https://img.shields.io/badge/opentofu-1.x%20-623CE4.svg?logo=terraform
-[badge-tf-google]: https://img.shields.io/badge/Google-5.+-F8991D.svg?logo=terraform
+[badge-build]: https://img.shields.io/github/actions/workflow/status/anyscale/terraform-google-anyscale-cloudfoundation-modules/main.yml?style=for-the-badge
+[badge-terraform]: https://img.shields.io/badge/terraform-1.9.x+%20-623CE4.svg?logo=terraform&style=for-the-badge&labelColor=DDDDDD
+[badge-tf-google]: https://img.shields.io/badge/Google-5.+-F8991D.svg?logo=terraform&style=for-the-badge&labelColor=DDDDDD
 [build-status]: https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/actions
