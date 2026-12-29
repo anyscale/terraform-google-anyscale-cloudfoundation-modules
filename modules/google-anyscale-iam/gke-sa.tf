@@ -45,15 +45,3 @@ resource "google_project_iam_member" "gke_cluster_service_account" {
   project = var.anyscale_project_id
   member  = google_service_account.gke_cluster_service_account[0].member
 }
-
-# Must stay until a major version. Without it, an upgrade from a version that
-# still had the binding would destroy that binding, and destroying it removes
-# the whole role from the project policy, taking the cluster node service
-# account's grant and any outside member with it.
-removed {
-  from = google_project_iam_binding.gke_cluster_service_account
-
-  lifecycle {
-    destroy = false
-  }
-}
