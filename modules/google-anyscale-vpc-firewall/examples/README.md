@@ -1,6 +1,10 @@
-[![Build Status][badge-build]][build-status]
-[![Terraform Version][badge-terraform]](https://github.com/hashicorp/terraform/releases)
-[![Google Provider Version][badge-tf-google]](https://github.com/terraform-providers/terraform-provider-google/releases)
+<!-- The Terraform Registry puts every image on its own line unless it has this inline style. -->
+<p>
+  <a href="https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/actions"><img style="display:inline" alt="Build Status" src="https://img.shields.io/github/actions/workflow/status/anyscale/terraform-google-anyscale-cloudfoundation-modules/main.yml?style=for-the-badge"></a>
+  <a href="https://github.com/hashicorp/terraform/releases"><img style="display:inline" alt="Terraform Version" src="https://img.shields.io/badge/terraform-1.9.x+%20-623CE4.svg?logo=terraform&amp;style=for-the-badge&amp;labelColor=DDDDDD"></a>
+  <a href="https://github.com/terraform-providers/terraform-provider-google/releases"><img style="display:inline" alt="Google Provider Version" src="https://img.shields.io/badge/Google-5.x-F8991D.svg?logo=terraform&amp;style=for-the-badge&amp;labelColor=DDDDDD"></a>
+</p>
+
 # google-anyscale-vpc examples
 
 There are three examples:
@@ -72,11 +76,3 @@ No resources.
 | <a name="output_kitchen_sink_selflink"></a> [kitchen\_sink\_selflink](#output\_kitchen\_sink\_selflink) | kitchen\_sink self link |
 | <a name="output_test_no_resources"></a> [test\_no\_resources](#output\_test\_no\_resources) | The outputs of the no\_resource resource - should be empty |
 <!-- END_TF_DOCS -->
-
-<!-- References -->
-[Terraform]: https://www.terraform.io
-[Issues]: https://github.com/anyscale/sa-terraform-google-cloudfoundation-modules/issues
-[badge-build]: https://github.com/anyscale/sa-terraform-google-cloudfoundation-modules/workflows/CI/CD%20Pipeline/badge.svg
-[badge-terraform]: https://img.shields.io/badge/terraform-1.x%20-623CE4.svg?logo=terraform
-[badge-tf-google]: https://img.shields.io/badge/GCP-4.+-F8991D.svg?logo=terraform
-[build-status]: https://github.com/anyscale/sa-terraform-google-cloudfoundation-modules/actions
