@@ -12,6 +12,7 @@
 # 4. Run this script in product repo.
 
 from datetime import datetime
+import os
 import re
 import subprocess
 import sys
@@ -90,6 +91,42 @@ def _terraform_init(tf: Terraform):
     except Exception as e:
         logger.error(f"Error running terraform init: {e}")
         raise e
+
+
+def _terraform_folder(repo_name: str, branch_name: str, local_path: str):
+    """Return the folder to run Terraform in, cloning the repo if needed."""
+    if local_path:
+        logger.debug("Using local path...")
+    else:
+        # If git reports that the destination path already exists, check that the
+        # Terraform state in that clone lists nothing before you remove it.
+        logger.info("Cloning the repo...")
+        repo_url = f"https://github.com/anyscale/{repo_name}/"
+        subprocess.check_call(["git", "clone", repo_url])
+        # Checkout to a specific branch
+        subprocess.check_call(["git", "checkout", branch_name], cwd=repo_name)
+        local_path = os.path.join(repo_name, "test", "anyscale-v2-e2e-public-test")
+
+    if not os.path.isdir(local_path):
+        raise RuntimeError(
+            f"Terraform folder does not exist: {os.path.abspath(local_path)}"
+        )
+    return local_path
+
+
+def _check_no_existing_resources(tf: Terraform):
+    """Raise unless the Terraform state is empty, so destroy only removes our resources."""
+    folder = os.path.abspath(tf.working_dir)
+    return_code, stdout, stderr = tf.cmd("state list", no_color=IsFlagged)
+    if return_code != 0:
+        if "No state file was found" in stderr:
+            return
+        raise RuntimeError(f"Error reading the Terraform state in {folder}: {stderr}")
+    if stdout.strip():
+        raise RuntimeError(
+            f"Terraform state in {folder} already lists resources. "
+            "Clean up the existing resources first."
+        )
 
 
 def _terraform_apply(tf: Terraform, expected_time: int, variables: dict):
@@ -328,22 +365,11 @@ def _sleep_timer(seconds: int):
 
 
 def start_aws_test(branch_name: str, local_path: str):
-    # If you have some error like "destination path 'terraform-aws-anyscale-cloudfoundation-modules' already exists and is not an empty directory",  # noqa: E501
-    # remove the terraform-aws-anyscale-cloudfoundation-modules folder and run this script again.  # noqa: E501
-    # "sudo rm -r terraform-aws-anyscale-cloudfoundation-modules"
     logger.info("Applying anyscale_v2_e2e_public aws terraform")
 
-    if local_path:
-        logger.debug("Using local path...")
-    else:
-        logger.info("Cloning the repo...")
-        repo_url = "https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/"
-        subprocess.check_call(["git", "clone", repo_url])
-        # Checkout to a specific branch
-        subprocess.check_call(
-            ["git", "checkout", branch_name],
-            cwd="terraform-aws-anyscale-cloudfoundation-modules",
-        )
+    local_path = _terraform_folder(
+        "terraform-aws-anyscale-cloudfoundation-modules", branch_name, local_path
+    )
 
     # Every step counts as failed until it succeeds.
     apply_attempted = False
@@ -366,6 +392,7 @@ def start_aws_test(branch_name: str, local_path: str):
             tf_init_return_code, stdout, stderr = _terraform_init(tf)
             if tf_init_return_code != 0:
                 raise RuntimeError(f"Error initializing terraform: {stderr}")
+            _check_no_existing_resources(tf)
 
             e2e_progress.update(
                 task_id,
@@ -532,17 +559,9 @@ def start_gcp_test(
 ):
     logger.info("Applying anyscale_v2_e2e_public gcp terraform")
 
-    if local_path:
-        logger.debug("Using local path")
-    else:
-        logger.info("Cloning the repo")
-        repo_url = "https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/"
-        subprocess.check_call(["git", "clone", repo_url])
-        # Checkout to a specific branch
-        subprocess.check_call(
-            ["git", "checkout", branch_name],
-            cwd="terraform-aws-anyscale-cloudfoundation-modules",
-        )
+    local_path = _terraform_folder(
+        "terraform-google-anyscale-cloudfoundation-modules", branch_name, local_path
+    )
 
     # Every step counts as failed until it succeeds.
     apply_attempted = False
@@ -565,6 +584,7 @@ def start_gcp_test(
             tf_init_return_code, stdout, stderr = _terraform_init(tf)
             if tf_init_return_code != 0:
                 raise RuntimeError(f"Error initializing terraform: {stderr}")
+            _check_no_existing_resources(tf)
 
             e2e_progress.update(
                 task_id,
