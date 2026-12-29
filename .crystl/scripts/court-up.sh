@@ -6,10 +6,11 @@
 #   .crystl/scripts/court-up.sh --down     # stop the court
 #   .crystl/scripts/court-up.sh --dry-run  # show the plan only; combines with the others
 #
-# Goals and officers come from .crystl/court.json. The hand is
-# .crystl/heroes/hand.json, which overrides Crystl's built-in hand; the crown is
-# the built-in one. Isolated worktrees are never closed, because they may hold
-# unmerged work.
+# Goals and officers come from .crystl/court.json. The crown and the hand are
+# .crystl/heroes/crown.json and hand.json, which override Crystl's built-in ones.
+# Crystl 2.339.0 passes on a hero file's charter but not its instructions, so the
+# crown's charter tells it to read them. Isolated worktrees are never closed,
+# because they may hold unmerged work.
 set -euo pipefail
 
 usage() {
@@ -47,6 +48,13 @@ GIT_DIR_COMMON="$(git -C "${SCRIPT_DIR}" rev-parse --path-format=absolute --git-
 MAIN_ROOT="$(cd "${GIT_DIR_COMMON}/.." && pwd)"
 COURT_JSON="${MAIN_ROOT}/.crystl/court.json"
 [[ -f "${COURT_JSON}" ]] || { echo "${COURT_JSON} not found" >&2; exit 1; }
+
+# Check the goal before anything is closed. Stopping the court doesn't need one.
+GOAL="$(jq -r --arg profile "${PROFILE}" '.profiles[$profile].goal | strings | select(test("\\S"))' "${COURT_JSON}")"
+if [[ "${DOWN}" -eq 0 && -z "${GOAL}" ]]; then
+  echo "No goal for the ${PROFILE} profile in ${COURT_JSON}" >&2
+  exit 1
+fi
 
 GEMS="$(crystl gems --json)"
 GEM="$(jq -r --arg path "${MAIN_ROOT}" 'first(.gems[] | select(.path == $path) | .id) // empty' <<<"${GEMS}")"
@@ -90,7 +98,7 @@ if [[ "${DRY_RUN}" -eq 1 ]]; then
   if [[ -n "${SEATS}" ]]; then cut -d' ' -f2- <<<"${SEATS}"; else echo "none"; fi
   if [[ "${DOWN}" -eq 0 ]]; then
     echo "==> Then:"
-    crystl court convene --gem "${GEM}" --profile "${PROFILE}" --dry-run
+    crystl court convene "${GOAL}" --gem "${GEM}" --profile "${PROFILE}" --dry-run
   fi
   exit 0
 fi
@@ -120,7 +128,7 @@ fi
 
 if [[ "${DOWN}" -eq 0 ]]; then
   echo "==> Convening the court"
-  crystl court convene --gem "${GEM}" --profile "${PROFILE}"
+  crystl court convene "${GOAL}" --gem "${GEM}" --profile "${PROFILE}"
 fi
 
 crystl court status --gem "${GEM}"

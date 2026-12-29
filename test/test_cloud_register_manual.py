@@ -12,8 +12,11 @@
 # 4. Run this script in product repo.
 
 from datetime import datetime
+import os
 import re
 import subprocess
+import sys
+import threading
 import argparse
 import boto3
 from google.cloud import storage
@@ -90,6 +93,57 @@ def _terraform_init(tf: Terraform):
         raise e
 
 
+def _terraform_folder(repo_name: str, branch_name: str, local_path: str):
+    """Return the folder to run Terraform in, cloning the repo if needed."""
+    # These change what Terraform reads, so the state check could miss resources.
+    overrides = sorted(
+        name
+        for name, value in os.environ.items()
+        if value
+        and (
+            name in ("TF_CLI_ARGS", "TF_WORKSPACE", "TF_DATA_DIR")
+            or name.startswith("TF_CLI_ARGS_")
+        )
+    )
+    if overrides:
+        raise RuntimeError(
+            f"Unset these environment variables and run again: {', '.join(overrides)}"
+        )
+
+    if local_path:
+        logger.debug("Using local path...")
+    else:
+        # If git reports that the destination path already exists, check that the
+        # Terraform state in that clone lists nothing before you remove it.
+        logger.info("Cloning the repo...")
+        repo_url = f"https://github.com/anyscale/{repo_name}/"
+        subprocess.check_call(["git", "clone", repo_url])
+        # Checkout to a specific branch
+        subprocess.check_call(["git", "checkout", branch_name], cwd=repo_name)
+        local_path = os.path.join(repo_name, "test", "anyscale-v2-e2e-public-test")
+
+    if not os.path.isdir(local_path):
+        raise RuntimeError(
+            f"Terraform folder does not exist: {os.path.abspath(local_path)}"
+        )
+    return local_path
+
+
+def _check_no_existing_resources(tf: Terraform):
+    """Raise unless the Terraform state is empty, so destroy only removes our resources."""
+    folder = os.path.abspath(tf.working_dir)
+    return_code, stdout, stderr = tf.cmd("state list", no_color=IsFlagged)
+    if return_code != 0:
+        if "No state file was found" in stderr:
+            return
+        raise RuntimeError(f"Error reading the Terraform state in {folder}: {stderr}")
+    if stdout.strip():
+        raise RuntimeError(
+            f"Terraform state in {folder} already lists resources. "
+            "Clean up the existing resources first."
+        )
+
+
 def _terraform_apply(tf: Terraform, expected_time: int, variables: dict):
     """Run terraform apply."""
     logger.info(f"Running: terraform apply (approx. time: {expected_time} min)")
@@ -139,11 +193,72 @@ def _terraform_destroy(tf: Terraform, variables: dict):
         raise e
 
 
+REGISTER_TIMEOUT_SECONDS = 15 * 60
+
+
+def _anyscale_cloud_register(provider: str, cloud_name: str, options: dict):
+    """Register a cloud with `anyscale cloud register`.
+
+    Uses the CLI of the Python running this script. Raises if an option has no
+    value, or if registration fails or takes too long.
+    """
+    # The CLI fills in a default for some missing options, such as the region.
+    missing = [f"--{key}" for key, value in options.items() if not value]
+    if missing:
+        raise RuntimeError(f"Registration options have no value: {', '.join(missing)}")
+
+    command = [
+        sys.executable,
+        "-u",  # Unbuffered, so the CLI output is logged as it arrives.
+        "-m",
+        "anyscale.scripts",
+        "cloud",
+        "register",
+        f"--provider={provider}",
+        f"--name={cloud_name}",
+        "--yes",
+        "--skip-verifications",
+    ]
+    command += [f"--{key}={value}" for key, value in options.items()]
+
+    process = subprocess.Popen(
+        command,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+
+    def _log_output():
+        for line in process.stdout:
+            logger.info(line.rstrip())
+
+    # Read in a thread, so the time limit applies even if the CLI prints nothing.
+    reader = threading.Thread(target=_log_output, daemon=True)
+    reader.start()
+    try:
+        process.wait(timeout=REGISTER_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(
+            "anyscale cloud register did not finish within "
+            f"{REGISTER_TIMEOUT_SECONDS // 60} minutes and was stopped"
+        ) from None
+    finally:
+        process.kill()  # Does nothing if the CLI has already exited.
+        process.wait()
+        reader.join(timeout=10)
+
+    if process.returncode != 0:
+        raise RuntimeError(
+            f"anyscale cloud register exited with code {process.returncode}"
+        )
+
+
 def _anyscale_cloud_verify(cloud_controller: CloudController, cloud_name: str):
     """Run Functional Verify on the Anyscale Cloud."""
     logger.info("Starting: Anyscale functional test")
     try:
-        cloud_controller.verify_cloud(
+        verified = cloud_controller.verify_cloud(
             cloud_name=cloud_name,
             cloud_id=None,
             strict=True,
@@ -152,6 +267,9 @@ def _anyscale_cloud_verify(cloud_controller: CloudController, cloud_name: str):
             functional_verify="workspace,service",
             yes=True,
         )
+        if verified is not True:
+            logger.error("  Failed: Anyscale cloud verification")
+            return 1
         logger.info("  Completed: Anyscale Cloud verified successfully")
         return 0
     except Exception as e:
@@ -262,184 +380,189 @@ def _sleep_timer(seconds: int):
 
 
 def start_aws_test(branch_name: str, local_path: str):
-    # If you have some error like "destination path 'terraform-aws-anyscale-cloudfoundation-modules' already exists and is not an empty directory",  # noqa: E501
-    # remove the terraform-aws-anyscale-cloudfoundation-modules folder and run this script again.  # noqa: E501
-    # "sudo rm -r terraform-aws-anyscale-cloudfoundation-modules"
     logger.info("Applying anyscale_v2_e2e_public aws terraform")
 
-    if local_path:
-        logger.debug("Using local path...")
-    else:
-        logger.info("Cloning the repo...")
-        repo_url = "https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/"
-        subprocess.check_call(["git", "clone", repo_url])
-        # Checkout to a specific branch
-        subprocess.check_call(
-            ["git", "checkout", branch_name],
-            cwd="terraform-aws-anyscale-cloudfoundation-modules",
-        )
+    local_path = _terraform_folder(
+        "terraform-aws-anyscale-cloudfoundation-modules", branch_name, local_path
+    )
+
+    # Every step counts as failed until it succeeds.
+    apply_attempted = False
+    cloud_controller = None
+    tf_apply_return_code = 1
+    register_cloud_return_code = 1
+    wait_for_cloud_return_code = 1
+    verify_cloud_return_code = 1
+    delete_cloud_return_code = 1
+    empty_bucket_return_code = 1
+    tf_destroy_return_code = 1
 
     tf = Terraform(working_dir=local_path)
 
-    with live:
-        task_id = e2e_progress.add_task("", total=100)
+    try:
+        with live:
+            task_id = e2e_progress.add_task("", total=100)
 
-        e2e_progress.update(task_id, description="Running: terraform init")
-        tf_init_return_code, stdout, stderr = _terraform_init(tf)
-        if tf_init_return_code != 0:
-            raise RuntimeError(f"Error initializing terraform: {stderr}")
-
-        e2e_progress.update(
-            task_id,
-            description="Running: terraform apply",
-            advance=20,
-        )
-        tf_apply_return_code, stdout, stderr = _terraform_apply(
-            tf,
-            5,
-            _get_terraform_anyscale_v2_e2e_public_vars_aws(),
-        )
-
-        ## Register the cloud.
-        if tf_apply_return_code == 0:
-            logger.info("Applied Terraform: anyscale_v2_e2e_public")
-
-            ## Gather information for registration
-            cloud_name = f"test_terraform_anyscale_v2_e2e_public_aws_{datetime.now().isoformat()}"  # noqa: E501
-            stdout_dict = _parse_registration_command(stdout)
-            s3_bucket_id = stdout_dict.get("s3-bucket-id")
-            logger.info(f"stdout_dict: {stdout_dict}")
+            e2e_progress.update(task_id, description="Running: terraform init")
+            tf_init_return_code, stdout, stderr = _terraform_init(tf)
+            if tf_init_return_code != 0:
+                raise RuntimeError(f"Error initializing terraform: {stderr}")
+            _check_no_existing_resources(tf)
 
             e2e_progress.update(
                 task_id,
-                description="Registering Anyscale AWS cloud...",
-                advance=40,
+                description="Running: terraform apply",
+                advance=20,
             )
+            apply_attempted = True
+            tf_apply_return_code, stdout, stderr = _terraform_apply(
+                tf,
+                5,
+                _get_terraform_anyscale_v2_e2e_public_vars_aws(),
+            )
+
+            ## Register the cloud.
+            if tf_apply_return_code == 0:
+                logger.info("Applied Terraform: anyscale_v2_e2e_public")
+
+                ## Gather information for registration
+                cloud_name = f"test_terraform_anyscale_v2_e2e_public_aws_{datetime.now().isoformat()}"  # noqa: E501
+                stdout_dict = _parse_registration_command(stdout)
+                s3_bucket_id = stdout_dict.get("s3-bucket-id")
+                logger.info(f"stdout_dict: {stdout_dict}")
+
+                e2e_progress.update(
+                    task_id,
+                    description="Registering Anyscale AWS cloud...",
+                    advance=40,
+                )
+                try:
+                    cloud_controller = CloudController()
+                    _anyscale_cloud_register(
+                        "aws",
+                        cloud_name,
+                        {
+                            "region": stdout_dict.get("region"),
+                            "vpc-id": stdout_dict.get("vpc-id"),
+                            "subnet-ids": stdout_dict.get("subnet-ids"),
+                            "file-storage-id": stdout_dict.get("efs-id"),
+                            "anyscale-iam-role-id": stdout_dict.get("anyscale-iam-role-id"),
+                            "instance-iam-role-id": stdout_dict.get("instance-iam-role-id"),
+                            "security-group-ids": stdout_dict.get("security-group-ids"),
+                            "cloud-storage-bucket-name": s3_bucket_id,
+                        },
+                    )
+                    logger.info("  Cloud registered successfully")
+                    register_cloud_return_code = 0
+                except Exception as e:
+                    logger.error(f"Error registering cloud: {e}")
+                    register_cloud_return_code = 1
+
+            if register_cloud_return_code == 0:
+                e2e_progress.update(
+                    task_id,
+                    description="Sleeping: Waiting for Anyscale resources",
+                    advance=30,
+                )
+                # pause for 3 min to wait for Anyscale to be ready
+                _sleep_timer(60 * 3)
+                e2e_progress.update(
+                    task_id,
+                    description="Proceeding with Anyscale functional test",
+                    completed=100,
+                )
+                e2e_progress.stop_task(task_id)
+                wait_for_cloud_return_code = 0
+
+        if wait_for_cloud_return_code == 0:
+            verify_cloud_return_code = _anyscale_cloud_verify(cloud_controller, cloud_name)
+
+        with live:
+            task_id = e2e_progress.add_task("", total=100)
+
+            ## Delete the cloud.
+            if register_cloud_return_code == 0:
+                e2e_progress.update(task_id, description="Deleting Anyscale AWS cloud...")
+                delete_cloud_return_code = _anyscale_cloud_delete(
+                    cloud_controller, cloud_name
+                )
+
+                ## Emptying the bucket.
+                e2e_progress.update(
+                    task_id,
+                    description=f"Emptying bucket {s3_bucket_id}...",
+                    advance=30,
+                )
+                s3_client = boto3.client("s3")
+                object_response_paginator = s3_client.get_paginator("list_object_versions")
+                delete_marker_list = []
+                version_list = []
+                for object_response_itr in object_response_paginator.paginate(
+                    Bucket=s3_bucket_id
+                ):
+                    if "DeleteMarkers" in object_response_itr:
+                        for delete_marker in object_response_itr["DeleteMarkers"]:
+                            delete_marker_list.append(
+                                {
+                                    "Key": delete_marker["Key"],
+                                    "VersionId": delete_marker["VersionId"],
+                                }
+                            )
+
+                    if "Versions" in object_response_itr:
+                        for version in object_response_itr["Versions"]:
+                            version_list.append(
+                                {"Key": version["Key"], "VersionId": version["VersionId"]}
+                            )
+
+                for i in range(0, len(delete_marker_list), 1000):
+                    response = s3_client.delete_objects(
+                        Bucket=s3_bucket_id,
+                        Delete={"Objects": delete_marker_list[i : i + 1000], "Quiet": True},
+                    )
+                    logger.debug(response)
+
+                for i in range(0, len(version_list), 1000):
+                    response = s3_client.delete_objects(
+                        Bucket=s3_bucket_id,
+                        Delete={"Objects": version_list[i : i + 1000], "Quiet": True},
+                    )
+                    logger.debug(response)
+
+                logger.info(f"S3 bucket {s3_bucket_id} emptied successfully")
+                empty_bucket_return_code = 0
+    finally:
+        with live:
+            ## Destroy the terraform.
             try:
-                cloud_controller = CloudController()
-                cloud_controller.register_aws_cloud(
-                    region=stdout_dict.get("region"),
-                    name=cloud_name,
-                    vpc_id=stdout_dict.get("vpc-id"),
-                    subnet_ids=stdout_dict.get("subnet-ids").split(","),
-                    efs_id=stdout_dict.get("efs-id"),
-                    anyscale_iam_role_id=stdout_dict.get("anyscale-iam-role-id"),
-                    instance_iam_role_id=stdout_dict.get("instance-iam-role-id"),
-                    security_group_ids=stdout_dict.get("security-group-ids").split(","),
-                    s3_bucket_id=s3_bucket_id,
-                    # Changed functional_verify to `None` to
-                    # allow Anyscale resources time to be created.
-                    functional_verify=None,
-                    private_network=False,
-                    cluster_management_stack_version="v2",
-                    memorydb_cluster_id=None,
-                    yes=True,
-                    skip_verifications=True,
-                )
-                logger.info("  Cloud registered successfully")
-                register_cloud_return_code = 0
+                if apply_attempted:
+                    e2e_progress.update(
+                        task_id,
+                        description="Running: terraform destroy",
+                        advance=40,
+                    )
+                    tf_destroy_return_code, stdout, stderr = _terraform_destroy(
+                        tf, variables=_get_terraform_anyscale_v2_e2e_public_vars_aws()
+                    )
+
+                    if tf_destroy_return_code == 0:
+                        logger.info("Destroyed anyscale_v2_e2e_public aws terraform successfully")
+                    logger.debug(stdout)
             except Exception as e:
-                logger.error(f"Error registering cloud: {e}")
-                register_cloud_return_code = 1
+                logger.error(f"Error destroying terraform resources: {e}")
 
-        if register_cloud_return_code == 0:
-            e2e_progress.update(
-                task_id,
-                description="Sleeping: Waiting for Anyscale resources",
-                advance=30,
-            )
-            # pause for 3 min to wait for Anyscale to be ready
-            _sleep_timer(60 * 3)
-            e2e_progress.update(
-                task_id,
-                description="Proceeding with Anyscale functional test",
-                completed=100,
-            )
-            e2e_progress.stop_task(task_id)
-            wait_for_cloud_return_code = 0
+            e2e_progress.update(task_id, description="E2E test complete!", completed=100)
 
-    if wait_for_cloud_return_code == 0:
-        verify_cloud_return_code = _anyscale_cloud_verify(cloud_controller, cloud_name)
-
-    with live:
-        task_id = e2e_progress.add_task("", total=100)
-
-        ## Delete the cloud.
-        if register_cloud_return_code == 0:
-            e2e_progress.update(task_id, description="Deleting Anyscale AWS cloud...")
-            delete_cloud_return_code = _anyscale_cloud_delete(
-                cloud_controller, cloud_name
-            )
-
-            ## Emptying the bucket.
-            e2e_progress.update(
-                task_id,
-                description=f"Emptying bucket {s3_bucket_id}...",
-                advance=30,
-            )
-            s3_client = boto3.client("s3")
-            object_response_paginator = s3_client.get_paginator("list_object_versions")
-            delete_marker_list = []
-            version_list = []
-            for object_response_itr in object_response_paginator.paginate(
-                Bucket=s3_bucket_id
-            ):
-                if "DeleteMarkers" in object_response_itr:
-                    for delete_marker in object_response_itr["DeleteMarkers"]:
-                        delete_marker_list.append(
-                            {
-                                "Key": delete_marker["Key"],
-                                "VersionId": delete_marker["VersionId"],
-                            }
-                        )
-
-                if "Versions" in object_response_itr:
-                    for version in object_response_itr["Versions"]:
-                        version_list.append(
-                            {"Key": version["Key"], "VersionId": version["VersionId"]}
-                        )
-
-            for i in range(0, len(delete_marker_list), 1000):
-                response = s3_client.delete_objects(
-                    Bucket=s3_bucket_id,
-                    Delete={"Objects": delete_marker_list[i : i + 1000], "Quiet": True},
-                )
-                logger.debug(response)
-
-            for i in range(0, len(version_list), 1000):
-                response = s3_client.delete_objects(
-                    Bucket=s3_bucket_id,
-                    Delete={"Objects": version_list[i : i + 1000], "Quiet": True},
-                )
-                logger.debug(response)
-
-            logger.info(f"S3 bucket {s3_bucket_id} emptied successfully")
-
-        ## Destroy the terraform.
-        e2e_progress.update(
-            task_id,
-            description="Running: terraform destroy",
-            advance=40,
-        )
-        tf_destroy_return_code, stdout, stderr = _terraform_destroy(
-            tf, variables=_get_terraform_anyscale_v2_e2e_public_vars_aws()
-        )
-
-        if tf_destroy_return_code == 0:
-            logger.info("Destroyed anyscale_v2_e2e_public aws terraform successfully")
-        logger.debug(stdout)
-
-        e2e_progress.update(task_id, description="E2E test complete!", completed=100)
-
-        if (
-            delete_cloud_return_code != 0
-            or wait_for_cloud_return_code != 0
-            or register_cloud_return_code != 0
-            or verify_cloud_return_code != 0
-            or tf_destroy_return_code != 0
-            or tf_apply_return_code != 0
-        ):  # noqa: E501
-            raise RuntimeError("E2E test failed")
+            if (
+                delete_cloud_return_code != 0
+                or wait_for_cloud_return_code != 0
+                or register_cloud_return_code != 0
+                or verify_cloud_return_code != 0
+                or empty_bucket_return_code != 0
+                or tf_destroy_return_code != 0
+                or tf_apply_return_code != 0
+            ):  # noqa: E501
+                raise RuntimeError("E2E test failed")
 
 
 def start_gcp_test(
@@ -451,194 +574,202 @@ def start_gcp_test(
 ):
     logger.info("Applying anyscale_v2_e2e_public gcp terraform")
 
-    if local_path:
-        logger.debug("Using local path")
-    else:
-        logger.info("Cloning the repo")
-        repo_url = "https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/"
-        subprocess.check_call(["git", "clone", repo_url])
-        # Checkout to a specific branch
-        subprocess.check_call(
-            ["git", "checkout", branch_name],
-            cwd="terraform-aws-anyscale-cloudfoundation-modules",
-        )
+    local_path = _terraform_folder(
+        "terraform-google-anyscale-cloudfoundation-modules", branch_name, local_path
+    )
+
+    # Every step counts as failed until it succeeds.
+    apply_attempted = False
+    cloud_controller = None
+    tf_apply_return_code = 1
+    register_cloud_return_code = 1
+    wait_for_cloud_return_code = 1
+    verify_cloud_return_code = 1
+    delete_cloud_return_code = 1
+    empty_bucket_return_code = 1
+    tf_destroy_return_code = 1
 
     tf = Terraform(working_dir=local_path)
 
-    with live:
-        task_id = e2e_progress.add_task("", total=100)
+    try:
+        with live:
+            task_id = e2e_progress.add_task("", total=100)
 
-        e2e_progress.update(task_id, description="Running: terraform init")
-        tf_init_return_code, stdout, stderr = _terraform_init(tf)
-        if tf_init_return_code != 0:
-            raise RuntimeError(f"Error initializing terraform: {stderr}")
+            e2e_progress.update(task_id, description="Running: terraform init")
+            tf_init_return_code, stdout, stderr = _terraform_init(tf)
+            if tf_init_return_code != 0:
+                raise RuntimeError(f"Error initializing terraform: {stderr}")
+            _check_no_existing_resources(tf)
 
-        e2e_progress.update(
-            task_id,
-            description="Running: terraform apply",
-            advance=20,
-        )
-        tf_apply_return_code, stdout, stderr = _terraform_apply(
-            tf,
-            10,
-            _get_terraform_anyscale_v2_e2e_public_vars_gcp(
-                billing_account_id=gcp_billing_id,
-                anyscale_org_id=anyscale_org_id,
-                root_folder_number=root_folder_number,
-            ),
-        )
-
-        if tf_apply_return_code == 0:
-            logger.info("Applied Terraform: anyscale_v2_e2e_public")
-
-            # pause for GCP to be ready
-            _sleep_timer(60)
             e2e_progress.update(
                 task_id,
-                description="Registering Anyscale GCP cloud...",
-                completed=10,
+                description="Running: terraform apply",
+                advance=20,
+            )
+            apply_attempted = True
+            tf_apply_return_code, stdout, stderr = _terraform_apply(
+                tf,
+                10,
+                _get_terraform_anyscale_v2_e2e_public_vars_gcp(
+                    billing_account_id=gcp_billing_id,
+                    anyscale_org_id=anyscale_org_id,
+                    root_folder_number=root_folder_number,
+                ),
             )
 
-            ## Gather information for registration
-            cloud_name = f"test_terraform_anyscale_v2_e2e_public_gcp_{datetime.now().isoformat()}"  # noqa: E501
-            stdout_dict = _parse_registration_command(stdout)
-            logger.debug(f"Parsed stdout_dict: {stdout_dict}")
-            logger.info("Registering gcp cloud...")
-            bucket_name = stdout_dict.get("cloud-storage-bucket-name")
-            try:
-                cloud_controller = CloudController()
-                cloud_controller.register_gcp_cloud(
-                    region=stdout_dict.get("region"),
-                    name=cloud_name,
-                    project_id=stdout_dict.get("project-id"),
-                    vpc_name=stdout_dict.get("vpc-name"),
-                    subnet_names=stdout_dict.get("subnet-names").split(","),
-                    filestore_instance_id=stdout_dict.get("filestore-instance-id"),
-                    filestore_location=stdout_dict.get("filestore-location"),
-                    anyscale_service_account_email=stdout_dict.get(
-                        "anyscale-service-account-email"
-                    ),
-                    instance_service_account_email=stdout_dict.get(
-                        "instance-service-account-email"
-                    ),
-                    provider_id=stdout_dict.get("provider-name"),
-                    firewall_policy_names=stdout_dict.get(
-                        "firewall-policy-names"
-                    ).split(","),
-                    cloud_storage_bucket_name=bucket_name,
-                    # Changed functional_verify=None to
-                    # allow Anyscale Resources time to be created.
-                    functional_verify=None,
-                    private_network=False,
-                    cluster_management_stack_version="v2",
-                    memorystore_instance_name=None,
-                    yes=True,
-                    skip_verifications=True,
-                )
-                logger.info("Cloud registered successfully")
-                register_cloud_return_code = 0
-            except Exception as e:
-                logger.info(f"Error registering gcp cloud: {e}")
-                register_cloud_return_code = 1
+            if tf_apply_return_code == 0:
+                logger.info("Applied Terraform: anyscale_v2_e2e_public")
 
-        if register_cloud_return_code == 0:
+                # pause for GCP to be ready
+                _sleep_timer(60)
+                e2e_progress.update(
+                    task_id,
+                    description="Registering Anyscale GCP cloud...",
+                    completed=10,
+                )
+
+                ## Gather information for registration
+                cloud_name = f"test_terraform_anyscale_v2_e2e_public_gcp_{datetime.now().isoformat()}"  # noqa: E501
+                stdout_dict = _parse_registration_command(stdout)
+                logger.debug(f"Parsed stdout_dict: {stdout_dict}")
+                logger.info("Registering gcp cloud...")
+                bucket_name = stdout_dict.get("cloud-storage-bucket-name")
+                try:
+                    cloud_controller = CloudController()
+                    _anyscale_cloud_register(
+                        "gcp",
+                        cloud_name,
+                        {
+                            "region": stdout_dict.get("region"),
+                            "project-id": stdout_dict.get("project-id"),
+                            "vpc-name": stdout_dict.get("vpc-name"),
+                            "subnet-names": stdout_dict.get("subnet-names"),
+                            "file-storage-id": stdout_dict.get("filestore-instance-id"),
+                            "filestore-location": stdout_dict.get("filestore-location"),
+                            "anyscale-service-account-email": stdout_dict.get(
+                                "anyscale-service-account-email"
+                            ),
+                            "instance-service-account-email": stdout_dict.get(
+                                "instance-service-account-email"
+                            ),
+                            "provider-name": stdout_dict.get("provider-name"),
+                            "firewall-policy-names": stdout_dict.get(
+                                "firewall-policy-names"
+                            ),
+                            "cloud-storage-bucket-name": bucket_name,
+                        },
+                    )
+                    logger.info("Cloud registered successfully")
+                    register_cloud_return_code = 0
+                except Exception as e:
+                    logger.info(f"Error registering gcp cloud: {e}")
+                    register_cloud_return_code = 1
+
+            if register_cloud_return_code == 0:
+                e2e_progress.update(
+                    task_id,
+                    description="Sleeping: Waiting for Anyscale resources",
+                    advance=30,
+                )
+                # pause for 3 min to wait for Anyscale to be ready
+                _sleep_timer(60 * 3)
+                e2e_progress.update(
+                    task_id,
+                    description="Proceeding with Anyscale functional test",
+                    completed=100,
+                )
+                e2e_progress.stop_task(task_id)
+                wait_for_cloud_return_code = 0
+
+        ## Verify the cloud.
+        if wait_for_cloud_return_code == 0:
+            cloud_verify_return_code = _anyscale_cloud_verify(cloud_controller, cloud_name)
+            job_return_code = _anyscale_job_verify(cloud_name=cloud_name)
+            if cloud_verify_return_code == 1 or job_return_code == 1:
+                verify_cloud_return_code = 1
+            else:
+                verify_cloud_return_code = 0
+
+        with live:
+            task_id = e2e_progress.add_task("", total=100)
             e2e_progress.update(
                 task_id,
                 description="Sleeping: Waiting for Anyscale resources",
-                advance=30,
+                advance=10,
             )
-            # pause for 3 min to wait for Anyscale to be ready
-            _sleep_timer(60 * 3)
-            e2e_progress.update(
-                task_id,
-                description="Proceeding with Anyscale functional test",
-                completed=100,
-            )
-            e2e_progress.stop_task(task_id)
-            wait_for_cloud_return_code = 0
-
-    ## Verify the cloud.
-    if wait_for_cloud_return_code == 0:
-        cloud_verify_return_code = _anyscale_cloud_verify(cloud_controller, cloud_name)
-        job_return_code = _anyscale_job_verify(cloud_name=cloud_name)
-        if cloud_verify_return_code == 1 or job_return_code == 1:
-            verify_cloud_return_code = 1
-        else:
-            verify_cloud_return_code = 0
-
-    with live:
-        task_id = e2e_progress.add_task("", total=100)
-        e2e_progress.update(
-            task_id,
-            description="Sleeping: Waiting for Anyscale resources",
-            advance=10,
-        )
-        _sleep_timer(60 * 1)
-        ## Delete the cloud.
-        if register_cloud_return_code == 0:
-            e2e_progress.update(task_id, description="Deleting Anyscale cloud...")
-            delete_cloud_return_code = _anyscale_cloud_delete(
-                cloud_controller, cloud_name
-            )
-
-            # Emptying bucket
-            e2e_progress.update(
-                task_id,
-                description=f"Emptying bucket {bucket_name}...",
-                advance=20,
-            )
-            try:
-                storage_client = storage.Client()
-                bucket = storage_client.bucket(bucket_name)
-
-                # get all objects and delete them
-                blobs = list(bucket.list_blobs())
-                blobs_count = len(blobs)
-
-                step_task_id = step_progress.add_task(
-                    f"Emptying bucket: {bucket_name}", total=blobs_count
+            _sleep_timer(60 * 1)
+            ## Delete the cloud.
+            if register_cloud_return_code == 0:
+                e2e_progress.update(task_id, description="Deleting Anyscale cloud...")
+                delete_cloud_return_code = _anyscale_cloud_delete(
+                    cloud_controller, cloud_name
                 )
 
-                for blob in blobs:
-                    blob.delete()
-                    step_progress.update(step_task_id, advance=1)
+                # Emptying bucket
+                e2e_progress.update(
+                    task_id,
+                    description=f"Emptying bucket {bucket_name}...",
+                    advance=20,
+                )
+                try:
+                    storage_client = storage.Client()
+                    bucket = storage_client.bucket(bucket_name)
 
-                logger.info(f"Bucket {bucket_name} emptied successfully")
-                step_progress.stop_task(step_task_id)
-                step_progress.update(step_task_id, visible=False)
+                    # get all objects and delete them
+                    blobs = list(bucket.list_blobs())
+                    blobs_count = len(blobs)
 
+                    step_task_id = step_progress.add_task(
+                        f"Emptying bucket: {bucket_name}", total=blobs_count
+                    )
+
+                    for blob in blobs:
+                        blob.delete()
+                        step_progress.update(step_task_id, advance=1)
+
+                    logger.info(f"Bucket {bucket_name} emptied successfully")
+                    empty_bucket_return_code = 0
+                    step_progress.stop_task(step_task_id)
+                    step_progress.update(step_task_id, visible=False)
+
+                except Exception as e:
+                    logger.info(f"Error emptying bucket {bucket_name}: {e}")
+    finally:
+        with live:
+            # Destroy the terraform.
+            try:
+                if apply_attempted:
+                    e2e_progress.update(
+                        task_id,
+                        description="Running: terraform destroy",
+                        advance=40,
+                    )
+                    tf_destroy_return_code, stdout, stderr = _terraform_destroy(
+                        tf,
+                        _get_terraform_anyscale_v2_e2e_public_vars_gcp(
+                            billing_account_id=gcp_billing_id,
+                            anyscale_org_id=anyscale_org_id,
+                            root_folder_number=root_folder_number,
+                        ),
+                    )
+                    if tf_destroy_return_code == 0:
+                        logger.info("Destroyed anyscale_v2_e2e_public gcp terraform successfully")
+                    logger.debug(stdout)
             except Exception as e:
-                logger.info(f"Error emptying bucket {bucket_name}: {e}")
+                logger.error(f"Error destroying terraform resources: {e}")
 
-        # Destroy the terraform.
-        e2e_progress.update(
-            task_id,
-            description="Running: terraform destroy",
-            advance=40,
-        )
-        tf_destroy_return_code, stdout, stderr = _terraform_destroy(
-            tf,
-            _get_terraform_anyscale_v2_e2e_public_vars_gcp(
-                billing_account_id=gcp_billing_id,
-                anyscale_org_id=anyscale_org_id,
-                root_folder_number=root_folder_number,
-            ),
-        )
-        if tf_destroy_return_code == 0:
-            logger.info("Destroyed anyscale_v2_e2e_public gcp terraform successfully")
-        logger.debug(stdout)
+            e2e_progress.update(task_id, description="E2E test complete!", completed=100)
 
-        e2e_progress.update(task_id, description="E2E test complete!", completed=100)
-
-        if (
-            delete_cloud_return_code != 0
-            or wait_for_cloud_return_code != 0
-            or register_cloud_return_code != 0
-            or verify_cloud_return_code != 0
-            or tf_destroy_return_code != 0
-            or tf_apply_return_code != 0
-        ):  # noqa: E501
-            raise RuntimeError("E2E test failed")
+            if (
+                delete_cloud_return_code != 0
+                or wait_for_cloud_return_code != 0
+                or register_cloud_return_code != 0
+                or verify_cloud_return_code != 0
+                or empty_bucket_return_code != 0
+                or tf_destroy_return_code != 0
+                or tf_apply_return_code != 0
+            ):  # noqa: E501
+                raise RuntimeError("E2E test failed")
 
 
 if __name__ == "__main__":
