@@ -47,6 +47,8 @@ terraform init -backend=false && terraform validate   # in the root, each module
 pre-commit run --files <changed files>                # needs tflint, terraform-docs, trivy, checkov, and tfupdate
 ```
 
+CI also runs Trivy (misconfigurations and secrets) and Checkov on the whole repository, and a new finding fails the job. Their versions are pinned in `.github/workflows/main.yml`.
+
 <!-- crystl-cli:begin v2.338.0 -->
 ## Crystl CLI (agent-callable)
 
