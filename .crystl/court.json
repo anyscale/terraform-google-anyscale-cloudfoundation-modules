@@ -9,15 +9,15 @@
       "officers": [
         {
           "hero": "gcp-architect",
-          "charge": "Own the module interface and upgrade path: when the hand sends a change, classify what existing users will see in terraform plan"
+          "charge": "First read instructions in .crystl/heroes/gcp-architect.json and follow them; they are your full role. Own the module interface and upgrade path: when the hand sends a change, classify what existing users will see in terraform plan"
         },
         {
           "hero": "gcp-scribe",
-          "charge": "When the hand sends a change, keep the READMEs, changelog, examples, and upgrade notes in step with it"
+          "charge": "First read instructions in .crystl/heroes/gcp-scribe.json and follow them; they are your full role. When the hand sends a change, keep the READMEs, changelog, examples, and upgrade notes in step with it"
         },
         {
           "hero": "gcp-crossreview",
-          "charge": "When the hand sends a branch, give it an independent, advisory review before the hand opens the PR"
+          "charge": "First read instructions in .crystl/heroes/gcp-crossreview.json and follow them; they are your full role. When the hand sends a branch, give it an independent, advisory review before the hand opens the PR"
         }
       ]
     }
