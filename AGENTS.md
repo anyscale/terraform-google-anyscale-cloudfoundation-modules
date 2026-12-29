@@ -15,7 +15,7 @@ Terraform modules that build the Google Cloud resources an Anyscale Cloud runs o
 ## Always follow
 
 - **This repository is public.** Never commit credentials, Google Cloud project, organization, folder, or billing account IDs, customer names, or real Anyscale cloud or organization IDs. Use placeholders such as `org_1234567890abcdef`. Keep agent and shard names out of code, commits, and PR text; the hero definitions themselves are the exception.
-- **Never run `terraform apply`, `terraform destroy`, or the script in `test/`** unless the maintainer asks for that specific run. They create or destroy real, billed Google Cloud resources.
+- **Never run a command that creates, changes, or destroys real Google Cloud resources** — `terraform` or `tofu` apply and destroy, `gcloud`, or similar — or the script in `test/`, unless the maintainer asks for that specific run. The one exception is the testing role in `.crystl/heroes/`: it creates its own temporary projects where the ignored test environment file says, creates, changes, and destroys resources in them, and deletes those projects afterwards; the script in `test/` is not included.
 - **Merging publishes a release.** The create-release workflow publishes a new version when a PR merges to `main`, and the PR's labels choose the version bump. Only the maintainer merges; never merge a PR, enable auto-merge, or push to `main`.
 - **Heroes open PRs for the maintainer to review.** The heroes in `.crystl/heroes/` may push feature branches and open PRs without asking; in a court, the hand does this for everyone. Never force-push. Other agents push only when the maintainer asks.
 
