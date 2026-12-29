@@ -659,6 +659,46 @@ variable "anyscale_vpc_create_natgw" {
 }
 
 
+variable "anyscale_vpc_nat_min_ports_per_vm" {
+  description = <<-EOT
+    (Optional) Minimum number of NAT ports allocated to each VM.
+
+    ex:
+    ```
+    anyscale_vpc_nat_min_ports_per_vm = "1024"
+    ```
+  EOT
+  type        = string
+  default     = "32"
+}
+
+variable "anyscale_vpc_nat_max_ports_per_vm" {
+  description = <<-EOT
+    (Optional) Maximum number of NAT ports allocated to each VM. Only used when `anyscale_vpc_nat_enable_dynamic_port_allocation` is true.
+
+    ex:
+    ```
+    anyscale_vpc_nat_max_ports_per_vm = "8192"
+    ```
+  EOT
+  type        = string
+  default     = "65536"
+}
+
+variable "anyscale_vpc_nat_enable_dynamic_port_allocation" {
+  description = <<-EOT
+    (Optional) Determines if the NAT allocates ports to each VM dynamically.
+
+    ex:
+    ```
+    anyscale_vpc_nat_enable_dynamic_port_allocation = true
+    ```
+  EOT
+  type        = bool
+  default     = false
+}
+
+
 # --------------------------------------------
 # Anyscale VPC Firewall Variables
 # --------------------------------------------

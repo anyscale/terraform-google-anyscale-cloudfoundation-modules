@@ -124,6 +124,10 @@ module "google_anyscale_vpc" {
   proxy_subnet_name = local.proxy_subnet_name
 
   create_nat = local.create_nat_gw
+
+  nat_min_ports_per_vm               = var.anyscale_vpc_nat_min_ports_per_vm
+  nat_max_ports_per_vm               = var.anyscale_vpc_nat_max_ports_per_vm
+  nat_enable_dynamic_port_allocation = var.anyscale_vpc_nat_enable_dynamic_port_allocation
 }
 
 # ------------------------------
