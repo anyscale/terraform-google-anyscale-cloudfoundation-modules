@@ -90,7 +90,12 @@ resource "google_storage_bucket" "anyscale_bucket" {
         storage_class = lookup(lifecycle_rule.value.action, "storage_class", null)
       }
       condition {
-        age                        = lookup(lifecycle_rule.value.condition, "age", null)
+        age = lookup(lifecycle_rule.value.condition, "age", null)
+        # The provider leaves age out of the request when it is 0 unless this is
+        # true, and a rule whose only condition is age = 0 then has no condition,
+        # which the API rejects. Google provider 6.x defaults it to false; the
+        # module keeps the 5.x behaviour by defaulting it to true.
+        send_age_if_zero           = coalesce(try(tobool(lifecycle_rule.value.condition["send_age_if_zero"]), true), true)
         created_before             = lookup(lifecycle_rule.value.condition, "created_before", null)
         with_state                 = lookup(lifecycle_rule.value.condition, "with_state", lookup(lifecycle_rule.value.condition, "is_live", false) ? "LIVE" : null)
         matches_storage_class      = contains(keys(lifecycle_rule.value.condition), "matches_storage_class") ? split(",", lifecycle_rule.value.condition["matches_storage_class"]) : null
