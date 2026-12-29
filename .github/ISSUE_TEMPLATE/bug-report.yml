@@ -47,15 +47,15 @@ body:
   - type: input
     attributes:
       label: Anyscale Terraform Module version
-      description: The `version` argument of your module block, looking like `version = "0.23.4"`. If you don't pin a version, say so.
+      description: The `version` argument of your module block, looking like `version = "0.23.4"`. If you don't pin a version, say so. If the constraint is a range, give the exact version that `terraform init` installed.
       placeholder: "0.23.4"
     validations:
       required: true
   - type: input
     attributes:
       label: Terraform or OpenTofu version
-      description: The output of `terraform version` or `tofu version`. Please answer if you use OpenTofu too.
-      placeholder: "1.9.0"
+      description: The first line of the output of `terraform version` or `tofu version`.
+      placeholder: "Terraform v1.9.0"
     validations:
       required: true
   - type: dropdown
