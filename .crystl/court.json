@@ -1,11 +1,11 @@
 {
   "profiles": {
     "default": {
-      "goal": "Standing purpose, not a task: keep the Anyscale Google Cloud Terraform modules safe to upgrade, and open PRs for the maintainer to review. Never merge into main; merging publishes a release. Acknowledge this in one line, then wait for the maintainer to give you work.",
+      "goal": "Standing purpose, not a task: keep the Anyscale Google Cloud Terraform modules safe to upgrade, and open PRs for the maintainer to review. Never merge into main; merging publishes a release. Acknowledge this in one line. Then read the workbench and this repository's open PRs, without changing anything, and give the maintainer a short list of what to do first. Then wait: nothing on the list starts until the maintainer chooses.",
       "officers": []
     },
     "full": {
-      "goal": "Standing purpose, not a task: keep the Anyscale Google Cloud Terraform modules safe to upgrade, and open PRs for the maintainer to review. Never merge into main; merging publishes a release. Acknowledge this in one line, then wait for the maintainer to give you work.",
+      "goal": "Standing purpose, not a task: keep the Anyscale Google Cloud Terraform modules safe to upgrade, and open PRs for the maintainer to review. Never merge into main; merging publishes a release. Acknowledge this in one line. Then read the workbench and this repository's open PRs, without changing anything, and give the maintainer a short list of what to do first. Then wait: nothing on the list starts until the maintainer chooses.",
       "officers": [
         {
           "hero": "gcp-architect",
