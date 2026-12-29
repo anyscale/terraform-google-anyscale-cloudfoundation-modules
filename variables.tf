@@ -275,6 +275,32 @@ variable "anyscale_project_labels" {
   default     = {}
 }
 
+variable "anyscale_project_deletion_policy" {
+  description = <<-EOT
+    (Optional) The deletion policy for the Google Project created by this module.
+
+    - `DELETE` deletes the project when `terraform destroy` runs or when a change replaces the project.
+    - `ABANDON` removes the project from Terraform state when `terraform destroy` runs, without deleting it in Google Cloud.
+    - `PREVENT` makes `terraform destroy` fail and blocks any change that would replace the project, leaving the project in place.
+
+    This has no effect when `existing_project_id` is set, because the project is not created by this module.
+
+    Default is `DELETE`.
+
+    ex:
+    ```
+    anyscale_project_deletion_policy = "PREVENT"
+    ```
+  EOT
+  type        = string
+  default     = "DELETE"
+  nullable    = false
+  validation {
+    condition     = contains(["DELETE", "ABANDON", "PREVENT"], var.anyscale_project_deletion_policy)
+    error_message = "The anyscale_project_deletion_policy must be one of `DELETE`, `ABANDON`, or `PREVENT`."
+  }
+}
+
 # --------------------------------------------
 # API Module Variables
 # --------------------------------------------

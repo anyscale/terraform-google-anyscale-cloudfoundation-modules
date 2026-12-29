@@ -84,6 +84,30 @@ variable "folder_id" {
   default     = null
 }
 
+variable "deletion_policy" {
+  description = <<-EOT
+    (Optional) The deletion policy for the Google Project.
+
+    - `DELETE` deletes the project when `terraform destroy` runs or when a change replaces the project.
+    - `ABANDON` removes the project from Terraform state when `terraform destroy` runs, without deleting it in Google Cloud.
+    - `PREVENT` makes `terraform destroy` fail and blocks any change that would replace the project, leaving the project in place.
+
+    Default is `DELETE`.
+
+    ex:
+    ```
+    deletion_policy = "PREVENT"
+    ```
+  EOT
+  type        = string
+  default     = "DELETE"
+  nullable    = false
+  validation {
+    condition     = contains(["DELETE", "ABANDON", "PREVENT"], var.deletion_policy)
+    error_message = "The deletion_policy must be one of `DELETE`, `ABANDON`, or `PREVENT`."
+  }
+}
+
 variable "labels" {
   description = "(Optional) A map of labels to add to all resources that accept labels."
   type        = map(string)

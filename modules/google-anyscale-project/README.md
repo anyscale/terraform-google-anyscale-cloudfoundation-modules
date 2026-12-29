@@ -11,14 +11,14 @@ This sub-module creates a new Google Cloud Project for Anyscale Resources. It sh
 | Name | Version |
 | ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0 |
-| <a name="requirement_google"></a> [google](#requirement\_google) | ~> 5.0 |
+| <a name="requirement_google"></a> [google](#requirement\_google) | ~> 5.41 |
 | <a name="requirement_random"></a> [random](#requirement\_random) | ~> 3.0 |
 
 ## Providers
 
 | Name | Version |
 | ---- | ------- |
-| <a name="provider_google"></a> [google](#provider\_google) | ~> 5.0 |
+| <a name="provider_google"></a> [google](#provider\_google) | ~> 5.41 |
 | <a name="provider_random"></a> [random](#provider\_random) | ~> 3.0 |
 
 ## Modules
@@ -41,6 +41,7 @@ No modules.
 | <a name="input_anyscale_project_id"></a> [anyscale\_project\_id](#input\_anyscale\_project\_id) | (Optional) Google Cloud Project ID. If not provided, the `project_name_computed` local variable will be used. | `string` | `null` | no |
 | <a name="input_anyscale_project_name"></a> [anyscale\_project\_name](#input\_anyscale\_project\_name) | (Optional) Google Cloud Project name. Default is `null`. | `string` | `null` | no |
 | <a name="input_anyscale_project_name_prefix"></a> [anyscale\_project\_name\_prefix](#input\_anyscale\_project\_name\_prefix) | (Optional) Prefix to be used for the project name.<br/>Conflicts with `anyscale_project_name`. If `anyscale_project_name` is provided, it will be used and `anyscale_project_name_prefix` will be ignored.<br/>Default is `anyscale-project-`. | `string` | `"anyscale-project-"` | no |
+| <a name="input_deletion_policy"></a> [deletion\_policy](#input\_deletion\_policy) | (Optional) The deletion policy for the Google Project.<br/><br/>- `DELETE` deletes the project when `terraform destroy` runs or when a change replaces the project.<br/>- `ABANDON` removes the project from Terraform state when `terraform destroy` runs, without deleting it in Google Cloud.<br/>- `PREVENT` makes `terraform destroy` fail and blocks any change that would replace the project, leaving the project in place.<br/><br/>Default is `DELETE`.<br/><br/>ex:<pre>deletion_policy = "PREVENT"</pre> | `string` | `"DELETE"` | no |
 | <a name="input_enable_random_name_suffix"></a> [enable\_random\_name\_suffix](#input\_enable\_random\_name\_suffix) | (Optional) Determines if a suffix of random characters will be added to the Anyscale resources.<br/>Default is `true` | `bool` | `true` | no |
 | <a name="input_folder_id"></a> [folder\_id](#input\_folder\_id) | (Optional) The ID of a Google Cloud Folder.<br/>Conflicts with `organization_id`. If `folder_id` is provided, it will be used and `organization_id` will be ignored.<br/>Changing this forces the project to be migrated to the newly specified folder.<br/>Default is `null`. | `string` | `null` | no |
 | <a name="input_labels"></a> [labels](#input\_labels) | (Optional) A map of labels to add to all resources that accept labels. | `map(string)` | `{}` | no |
