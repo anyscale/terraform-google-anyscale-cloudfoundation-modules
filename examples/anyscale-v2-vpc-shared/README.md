@@ -16,7 +16,8 @@ It builds:
 
 - Install Terraform or OpenTofu, 1.9.0 or later. With OpenTofu, run `tofu` instead of `terraform`.
 - Sign in to Google Cloud, for example with `gcloud auth login --update-adc`, which signs in both `gcloud` and
-  Terraform. You need permission to create these resources in your project, and the firewall policy in the host project.
+  Terraform. You need permission to create these resources in your project, and in the host project if this example
+  creates the firewall policy.
 - In the host project, share a VPC and a subnet with your project, and set up [Private Service
   Access](https://cloud.google.com/filestore/docs/shared-vpc#enable-psa) on the VPC for Filestore. Enable the Service
   Networking API in both projects.
@@ -41,7 +42,9 @@ It builds:
 
    The plan doesn't show whether a cloud already exists, so choose a name that no other cloud in your organization uses.
    You can't change it later. The subnet must be in `anyscale_google_region`. Set `customer_ingress_cidr_ranges` to the
-   addresses that need to reach your clusters.
+   addresses that need to reach your clusters. If the VPC already has a firewall policy, also set
+   `enable_anyscale_vpc_firewall = false` and `existing_firewall_policy_name` to its name, and check [its
+   rules](#rules-for-your-own-firewall-policy).
 
 2. Create the resources and the cloud:
 
@@ -55,10 +58,9 @@ It builds:
    account before you run workloads. `terraform state show anyscale_cloud.this` shows the account as
    `controlplane_service_account_email`.
 
-### Use your own firewall policy
+### Rules for your own firewall policy
 
-If the VPC already has a firewall policy, set `enable_anyscale_vpc_firewall = false` in `terraform.tfvars`, and set
-`existing_firewall_policy_name` to its name. Terraform doesn't change or check its rules. They must allow:
+Terraform doesn't change or check a firewall policy that you already have. It must allow:
 
 - All egress, and all ingress from the subnet's own range
 - TCP 443 from the addresses that need to reach your clusters, and TCP 22 for SSH
@@ -85,8 +87,9 @@ stack (virtual machines), the region, the project, the workload identity provide
 the Memorystore instance (none here), the access service account, and whether the cloud is private (this one is public).
 
 1. Start from the Terraform state that manages these resources. In `terraform.tfvars`, remove `anyscale_org_id`, and set
-   `anyscale_cloud_name` and `anyscale_cloud_id` to the name and ID that `anyscale cloud list` shows. If you use your
-   own firewall policy, also set `existing_firewall_policy_name` to the one that the cloud was registered with.
+   `anyscale_cloud_name` and `anyscale_cloud_id` to the name and ID that `anyscale cloud list` shows. For your
+   own firewall policy, use the settings from [Create the cloud](#create-the-cloud), with the policy that the cloud was
+   registered with.
 2. Applying turns off automatic user access, lineage tracking and aggregated logs. To keep one, add
    `auto_add_user = true`, `lineage_tracking_enabled = true` or `aggregated_logs_enabled = true` to the `anyscale_cloud`
    resource in `cloud.tf`.
@@ -127,7 +130,8 @@ policy.
 - **The identity pool was deleted before the cloud**, so Anyscale can't sign in to delete the cloud. For 30 days, Google
   Cloud can restore the pool and its provider with
   [`undelete`](https://cloud.google.com/iam/docs/manage-workload-identity-pools-providers#undelete-pool). If Terraform
-  deleted them, import them into the state again. Then run `terraform apply` before you delete the cloud.
+  deleted them, import them into the state again. Before you delete the cloud, run `terraform apply` only if the plan
+  keeps the cloud.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements

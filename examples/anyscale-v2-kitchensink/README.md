@@ -7,7 +7,7 @@ It builds:
 
 - A project, with the Google Cloud APIs that Anyscale needs turned on
 - A VPC with a public subnet, and a firewall policy
-- A Cloud Storage bucket, a Filestore instance and a Memorystore instance
+- A Cloud Storage bucket that deletes objects after 90 days, a Filestore instance and a Memorystore instance
 - Service accounts, IAM roles and a workload identity provider
 - The Anyscale Cloud that uses them
 
@@ -36,7 +36,8 @@ It builds:
 
    The plan doesn't show whether a cloud already exists, so choose a name that no other cloud in your organization uses.
    You can't change it later. Set `customer_ingress_cidr_ranges` to the addresses that need to reach your clusters. For
-   a region other than `us-central1`, also change `anyscale_filestore_location` in `main.tf`.
+   a region other than `us-central1`, also change `anyscale_filestore_location` in `main.tf`. To keep objects in the
+   bucket for longer than 90 days, change or remove `anyscale_bucket_lifecycle_rules` there.
 
 2. Create the resources and the cloud:
 
@@ -80,9 +81,9 @@ To keep using the CLI, stay on your current module release or follow the [`anysc
 
 ## Replace the Memorystore instance
 
-Replacing the Memorystore instance also replaces the cloud. If the instance was rebuilt outside Terraform, the plan
-doesn't change the cloud: compare the instance's address with the `memorystore_endpoint` that
-`terraform state show anyscale_cloud.this` shows, and if they differ or it shows none, ask Anyscale support which
+A plan that replaces the Memorystore instance also replaces the cloud. A rebuild outside Terraform under the same name
+can leave the cloud using the old endpoint. After one, compare the instance's address with the `memorystore_endpoint`
+that `terraform state show anyscale_cloud.this` shows. If they differ or it shows none, ask Anyscale support which
 endpoint the cloud uses.
 
 ## Delete the cloud
@@ -113,7 +114,8 @@ it also applies to a cloud that you imported.
 - **The identity pool was deleted before the cloud**, so Anyscale can't sign in to delete the cloud. For 30 days, Google
   Cloud can restore the pool and its provider with
   [`undelete`](https://cloud.google.com/iam/docs/manage-workload-identity-pools-providers#undelete-pool). If Terraform
-  deleted them, import them into the state again. Then run `terraform apply` before you delete the cloud.
+  deleted them, import them into the state again. Before you delete the cloud, run `terraform apply` only if the plan
+  keeps the cloud.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements

@@ -124,7 +124,8 @@ until the cloud is deleted, because Anyscale signs in through it.
   `anyscale_cloud_id` only if the cloud is really gone.
 - **The identity provider or its pool was deleted before the cloud**, so Anyscale can't sign in to delete the cloud. For
   30 days, Google Cloud can restore them with
-  [`undelete`](https://cloud.google.com/iam/docs/manage-workload-identity-pools-providers#undelete-pool).
+  [`undelete`](https://cloud.google.com/iam/docs/manage-workload-identity-pools-providers#undelete-pool). Before you
+  delete the cloud, run `terraform apply` only if the plan keeps the cloud.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements

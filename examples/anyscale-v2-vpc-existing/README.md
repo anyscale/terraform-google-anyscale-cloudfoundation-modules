@@ -112,7 +112,8 @@ and it also applies to a cloud that you imported. The project, VPC, subnet and f
 - **The identity pool was deleted before the cloud**, so Anyscale can't sign in to delete the cloud. For 30 days, Google
   Cloud can restore the pool and its provider with
   [`undelete`](https://cloud.google.com/iam/docs/manage-workload-identity-pools-providers#undelete-pool). If Terraform
-  deleted them, import them into the state again. Then run `terraform apply` before you delete the cloud.
+  deleted them, import them into the state again. Before you delete the cloud, run `terraform apply` only if the plan
+  keeps the cloud.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements

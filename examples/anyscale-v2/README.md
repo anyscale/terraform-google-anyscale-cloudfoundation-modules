@@ -17,8 +17,7 @@ This example creates only the Google Cloud resources. You register the Anyscale 
 `registration_command` output has the command. Terraform doesn't know about that cloud, so delete it with the CLI, back up
 and empty the bucket, and then run `terraform destroy`.
 
-The registration command first checks your project. If you answer `N` to one of its questions, it doesn't register the
-cloud:
+During registration, the CLI checks your project. Answering `N` cancels registration.
 
 - It offers to enable the Infrastructure Manager API (`config.googleapis.com`) if that is off. If you answer `y`, that
   changes your project outside Terraform.
