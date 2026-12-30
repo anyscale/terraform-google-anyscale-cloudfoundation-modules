@@ -22,8 +22,8 @@ variable "anyscale_cloud_name" {
   description = <<-EOF
     (Required) The name of the Anyscale Cloud to register. It can't be changed later.
 
-    If you already registered these resources with the Anyscale CLI, use that cloud's name and also set
-    `anyscale_cloud_id`. Otherwise Terraform takes over the cloud, or registers a second one if the name is different.
+    Choose a name that no other cloud in your organization uses. If you already registered these resources with the
+    Anyscale CLI, use that cloud's name and also set `anyscale_cloud_id`.
 
     ex:
     ```
@@ -86,7 +86,7 @@ variable "existing_firewall_policy_name" {
     (Required) An existing firewall policy name.
 
     The Anyscale Cloud is registered with this policy.
-    This example expects an existing VPC and Firewall meeting [Anyscale Requirements](https://docs.anyscale.com/administration/cloud-deployment/deploy-gcp-cloud#3-choose-an-anyscale-cloud-deployment-method).
+    This example expects an existing VPC and Firewall meeting [Anyscale Requirements](https://docs.anyscale.com/clouds/gcp/configure#requirements).
 
     ex:
     ```

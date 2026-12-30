@@ -71,17 +71,5 @@ import {
   id       = each.value
 }
 
-# Without anyscale_cloud_id, an apply takes over a cloud that has the same name. The plan
-# shows that as a create, so this check warns about it. It can't warn about a cloud that
-# uses these resources under another name, which an apply registers a second time.
+# The clouds that the token can see. The precondition on anyscale_cloud_id looks the ID up here.
 data "anyscale_clouds" "existing" {}
-
-check "cloud_not_already_registered" {
-  assert {
-    condition = var.anyscale_cloud_id != null || length([
-      for cloud in data.anyscale_clouds.existing.clouds : cloud.id
-      if cloud.name == var.anyscale_cloud_name
-    ]) == 0
-    error_message = "An Anyscale Cloud with this name already exists. Stop and check which Google Cloud resources it uses. If this configuration created it, set anyscale_cloud_id to the anyscale_cloud_id output. If you registered these same resources with the Anyscale CLI, follow the import steps in the README. For a separate cloud, choose a different name."
-  }
-}

@@ -1,69 +1,29 @@
 # anyscale-v2-kitchensink example
 
-This example builds the Google Cloud resources that an Anyscale Cloud runs on, setting as many of the module's inputs as
-possible, and registers the cloud with the Anyscale provider in the same apply.
+This example builds the Google Cloud resources that an Anyscale Cloud runs on, in a new project, and registers the cloud
+with the Anyscale provider in the same apply. It sets as many of the module's inputs as possible.
 
-## Warning: importing can replace a live cloud
+It builds:
 
-If you already registered these resources with the Anyscale CLI, setting `anyscale_cloud_id` makes Terraform import that
-cloud. This works only for an Anyscale Cloud on Google Cloud that runs on virtual machines, not on Kubernetes. **If the
-live cloud differs from this configuration in any of these, applying deletes the live cloud and creates a new one:**
-
-- the cloud provider (Google Cloud) or the compute stack (virtual machines)
-- the region
-- the Google Cloud project
-- the workload identity provider
-- the VPC
-- the Shared VPC host project (this example sets none, so a live cloud that has one is replaced)
-- the Memorystore instance (this example sets one, so a live cloud that has none, or another one, is replaced)
-- the private network flag (this example registers a public cloud)
-- the service account that Anyscale signs in as (the access service account)
-
-**Apply an import only when the plan says `1 to import` and `0 to destroy`.** If the plan says `forces replacement` or
-`must be replaced`, stop, and make the configuration match the live cloud. A deleted cloud can't be restored. Follow
-[If you already registered this cloud with the CLI](#if-you-already-registered-this-cloud-with-the-cli).
-
-Later, a plan that replaces the Memorystore instance also replaces the cloud. Read each plan before you apply it.
-
-If the instance was rebuilt outside Terraform under the same name, the plan doesn't replace the cloud and gives no
-warning, and the cloud can keep the old endpoint. Before you rely on head node fault tolerance again, compare the
-instance's address with the `memorystore_endpoint` that `terraform state show anyscale_cloud.this` shows. An imported
-cloud shows none. Ask Anyscale support which endpoint the cloud uses. The provider can change the endpoint only by
-replacing the cloud.
-
-## What it builds
-
-- Project
-- Enabling Cloud APIs on the Project
-- Cloud Storage Bucket - Standard
-- IAM Roles
-- VPC with publicly routed subnets (no internal)
-- VPC Firewall
-- FileStore
-- Memorystore
-- An Anyscale Cloud that uses the resources above
+- A project, with the Google Cloud APIs that Anyscale needs turned on
+- A VPC with a public subnet, and a firewall policy
+- A Cloud Storage bucket, a Filestore instance and a Memorystore instance
+- Service accounts, IAM roles and a workload identity provider
+- The Anyscale Cloud that uses them
 
 ## Before you start
 
-You need:
-
-- Terraform 1.9.0 or later, or OpenTofu 1.9.0 or later. The commands below use `terraform`; `tofu` works the same.
-- Google Cloud credentials that the Google provider can read, for example from `gcloud auth application-default login`.
-  Since this creates a new project, the user or role that runs this example needs the `roles/billing.user` permission to
-  tie the project to a Billing Account.
-- An Anyscale token. Install the Anyscale CLI and run `anyscale login`, which writes the token file the provider
-  reads, or export `ANYSCALE_CLI_TOKEN`. Don't put the token in a `.tf` or `.tfvars` file.
-
-**The token chooses the Anyscale organization that can use these resources.** The example reads the organization ID from
-the token and lets only that organization sign in to the Google Cloud project. If you later plan with a token for another
-organization, the plan changes the workload identity provider's `attribute_condition`. Applying it would lock out the
-organization that owns the cloud. Once `anyscale_cloud_id` is set, a normal plan or apply stops with an error instead.
+- Install Terraform or OpenTofu, 1.9.0 or later. With OpenTofu, run `tofu` instead of `terraform`.
+- Sign in to Google Cloud, for example with `gcloud auth login --update-adc`, which signs in both `gcloud` and
+  Terraform. Creating the project needs `roles/resourcemanager.projectCreator` on your folder and `roles/billing.user`
+  on your billing account.
+- Get an Anyscale token with permission to create clouds: install the Anyscale CLI and run `anyscale login`, or export
+  `ANYSCALE_CLI_TOKEN`. The token decides which Anyscale organization the cloud belongs to and which one may sign in to
+  the project.
 
 ## Create the cloud
 
-These steps create a new cloud and new Google Cloud resources.
-
-1. In a checkout of this repository, change to `examples/anyscale-v2-kitchensink`, and create a `terraform.tfvars` file:
+1. In `examples/anyscale-v2-kitchensink`, create a `terraform.tfvars` file:
 
    ```hcl
    anyscale_cloud_name          = "my-anyscale-cloud"
@@ -74,103 +34,56 @@ These steps create a new cloud and new Google Cloud resources.
    customer_ingress_cidr_ranges = "203.0.113.10/32"
    ```
 
-   `anyscale_cloud_name` is the cloud's name, and it can't be changed later. Choose a name that no other cloud in your
-   organization uses. Set `customer_ingress_cidr_ranges` to the addresses that need to reach your clusters.
+   The plan doesn't show whether a cloud already exists, so choose a name that no other cloud in your organization uses.
+   You can't change it later. Set `customer_ingress_cidr_ranges` to the addresses that need to reach your clusters. For
+   a region other than `us-central1`, also change `anyscale_filestore_location` in `main.tf`.
 
-   Filestore is in `us-central1-a`, which is set in `main.tf`. For another region, change `anyscale_filestore_location`
-   there too.
-
-2. Download the providers and review the plan:
+2. Create the resources and the cloud:
 
    ```sh
    terraform init
    terraform plan
-   ```
-
-   A new stack should show the Google Cloud resources and one `anyscale_cloud` to add. If the plan warns that a cloud
-   with this name already exists, stop. The warning doesn't block an apply, and applying takes over that cloud and can
-   turn off its automatic user access, lineage tracking and aggregated logs.
-
-   **Registering the same resources under a second name gives no warning.** The plan shows only `1 to add`. If these
-   resources already belong to a cloud, import it instead.
-
-3. Apply, then read the cloud's ID:
-
-   ```sh
    terraform apply
-   terraform output -raw anyscale_cloud_id
    ```
-
-   A new service account's permissions can take a few minutes to work, so registering the cloud could fail with a
-   permission error, although this is rare. If it does, wait and apply again. The plan may then replace the
-   half-created cloud, which is safe because nothing has used it.
 
 ## Finish the setup
 
-Set the cloud's ID in `terraform.tfvars`, and keep it set:
+Add the ID that `terraform output -raw anyscale_cloud_id` prints to `terraform.tfvars`, and keep it set:
 
 ```hcl
 anyscale_cloud_id = "cld_1234567890abcdef"
 ```
 
-Then apply again:
-
-```sh
-terraform apply
-```
-
-These are in-place changes. They add the ID to the `anyscale-cloud-id` label on the project, bucket, Filestore and
-Memorystore. The plan should show no change to the cloud and nothing to destroy.
-
-Until you set the ID, every plan warns that a cloud with this name already exists. That is your own cloud, so the warning
-is expected, and setting the ID stops it. With the ID set, every normal plan and apply also checks that your token can
-see a cloud with this ID and name, and stops if it can't.
+Then run `terraform apply` again. It adds the ID to the labels of the project, bucket, Filestore instance and
+Memorystore instance.
 
 ## If you already registered this cloud with the CLI
 
-Read [the warning above](#warning-importing-can-replace-a-live-cloud) first. Start from the Terraform state that manages
-these Google Cloud resources. If the plan would create the project, VPC or bucket, or add a cloud, stop and check the
-workspace, state and inputs.
+Terraform can import the cloud instead of creating one. Import only a cloud that has these Google Cloud resources as its
+primary resource, not one that added them later with `anyscale cloud resource create`. **If the live cloud's fixed
+settings differ from this configuration, applying deletes the live cloud and creates a new one, so apply only when the
+plan says `1 to import` and `0 to destroy`.** The fixed settings are the cloud provider (Google Cloud), the compute
+stack (virtual machines), the region, the project, the workload identity provider, the VPC, the Shared VPC host project
+(none here), the Memorystore instance, the access service account, and whether the cloud is private (this one is
+public).
 
-1. Add the existing cloud's name and ID to `terraform.tfvars`. `anyscale cloud list` shows both. Remove
-   `anyscale_org_id`, since the organization now comes from the token.
+1. Start from the Terraform state that manages these resources. In `terraform.tfvars`, remove `anyscale_org_id`, and set
+   `anyscale_cloud_name` and `anyscale_cloud_id` to the name and ID that `anyscale cloud list` shows.
+2. Applying turns off automatic user access, lineage tracking and aggregated logs. To keep one, add
+   `auto_add_user = true`, `lineage_tracking_enabled = true` or `aggregated_logs_enabled = true` to the `anyscale_cloud`
+   resource in `cloud.tf`.
+3. Run `terraform init -upgrade` and `terraform plan`. New labels are expected. If the plan changes another setting of
+   the cloud that you want to keep, set it in `cloud.tf` and plan again.
+4. When the plan says `1 to import` and `0 to destroy`, run `terraform apply`. Keep `anyscale_cloud_id` set.
 
-   ```hcl
-   anyscale_cloud_name = "my-existing-cloud"
-   anyscale_cloud_id   = "cld_1234567890abcdef"
-   ```
+To keep using the CLI, stay on your current module release or follow the [`anyscale-v2`](../anyscale-v2/) example.
 
-2. If the cloud has automatic user access, lineage tracking or aggregated logs turned on, add the matching lines to the
-   `anyscale_cloud` resource in `cloud.tf` before you apply. Otherwise the apply turns them off.
+## Replace the Memorystore instance
 
-   ```hcl
-   auto_add_user            = true
-   lineage_tracking_enabled = true
-   aggregated_logs_enabled  = true
-   ```
-
-3. Run:
-
-   ```sh
-   terraform init -upgrade
-   terraform plan
-   ```
-
-4. Read the plan. It must say `1 to import` and `0 to destroy`. If `anyscale_cloud_id` wasn't set before, it also
-   changes the labels listed in [Finish the setup](#finish-the-setup). If it changes a setting of the cloud that you
-   want to keep, add that setting to `cloud.tf` and plan again.
-
-5. Apply, and keep `anyscale_cloud_id` set:
-
-   ```sh
-   terraform apply
-   ```
-
-The import reads the cloud's primary resource. Don't import a cloud that uses these Google Cloud resources only as an
-extra resource, added with `anyscale cloud resource create`.
-
-The `registration_command` and `anyscale_cloud_resource_yaml` outputs are gone. To keep registering clouds with the CLI,
-stay on the release of this module that you already use, or follow the [`anyscale-v2`](../anyscale-v2/) example.
+Replacing the Memorystore instance also replaces the cloud. If the instance was rebuilt outside Terraform, the plan
+doesn't change the cloud: compare the instance's address with the `memorystore_endpoint` that
+`terraform state show anyscale_cloud.this` shows, and if they differ or it shows none, ask Anyscale support which
+endpoint the cloud uses.
 
 ## Delete the cloud
 
@@ -178,59 +91,29 @@ stay on the release of this module that you already use, or follow the [`anyscal
 it also applies to a cloud that you imported.
 
 1. Delete the cloud's services, stop its workloads, and back up anything you need from the bucket.
-2. Empty the bucket, then run:
+2. Empty the bucket, then destroy. The bucket is never empty once a job has run, because Anyscale stores logs and
+   cached image layers there. `terraform state show anyscale_cloud.this` shows it as `bucket_name = "gs://<bucket>"`.
 
    ```sh
+   gcloud storage rm "gs://<bucket>/**"
    terraform destroy
    ```
 
-   If new files reach the bucket before Terraform deletes it, the destroy stops with an error. Empty the bucket and run
-   `terraform destroy` again.
+   If new files stop the destroy, run both commands again.
 3. Remove `anyscale_cloud_id` from `terraform.tfvars` before you use this configuration again.
 
-### If a plan can't find the cloud
+## Troubleshooting
 
-With `anyscale_cloud_id` set, a normal plan or apply fails when the token can't see a cloud with that ID and name:
-
-- `Resource precondition failed`, if the cloud is still in the Terraform state, or if the ID exists but the name is
-  different. The provider may also warn `Cloud Treated As Deleted`.
-- `Cannot import non-existent remote object`, if the cloud isn't in the state and the token can't see the ID.
-
-The ID or name may be mistyped, the token may be wrong, or the cloud may have been deleted. **Check the ID, the name and
-the token first.** Remove `anyscale_cloud_id` only after you have confirmed that the cloud is gone. Without the ID, the
-next apply creates a new cloud, or takes over a cloud that the token can see and that has the same name. With another
-organization's token, it also locks out the organization that owns the cloud.
-
-### If the identity pool was deleted before the cloud
-
-Anyscale then can't sign in, so the cloud can't be deleted cleanly.
-
-**If the project is gone too, stop.** Don't apply again, because that creates a new project instead of restoring this
-one. Contact Anyscale support. Google Cloud can restore a deleted project for 30 days.
-
-If the project and the Terraform state still exist, restore the pool and its provider. Google Cloud keeps them for 30
-days after they are deleted:
-
-```sh
-gcloud iam workload-identity-pools undelete <pool ID> --location=global --project=<project ID>
-gcloud iam workload-identity-pools providers undelete <provider ID> \
-  --workload-identity-pool=<pool ID> --location=global --project=<project ID>
-```
-
-The first command can restore the provider too; the second then has nothing to do. If Terraform deleted them, import them
-back into the state:
-
-```sh
-terraform import \
-  'module.google_anyscale_v2_kitchensink.module.google_anyscale_iam.google_iam_workload_identity_pool.anyscale_pool[0]' \
-  projects/<project ID>/locations/global/workloadIdentityPools/<pool ID>
-terraform import \
-  'module.google_anyscale_v2_kitchensink.module.google_anyscale_iam.google_iam_workload_identity_pool_provider.anyscale_pool[0]' \
-  projects/<project ID>/locations/global/workloadIdentityPools/<pool ID>/providers/<provider ID>
-```
-
-Then run `terraform apply` to put back anything else that is missing, check that its plan doesn't replace the cloud, and
-follow the steps in [Delete the cloud](#delete-the-cloud) again.
+- **`anyscale cloud verify` reports the cloud as `FAILED`.** This can happen when the Infrastructure Manager API
+  (`config.googleapis.com`) is off. Our test job ran without it. If you answer `y` when the command offers to enable the
+  API, that changes your project outside Terraform. The command also asks whether the access service account's
+  permissions are enough. Answer `y`: the module gives it a custom role instead of Editor or Owner.
+- **The plan can't find the cloud's ID or name.** Check `anyscale_cloud_id`, `anyscale_cloud_name` and the token. Remove
+  `anyscale_cloud_id` only if the cloud is really gone.
+- **The identity pool was deleted before the cloud**, so Anyscale can't sign in to delete the cloud. For 30 days, Google
+  Cloud can restore the pool and its provider with
+  [`undelete`](https://cloud.google.com/iam/docs/manage-workload-identity-pools-providers#undelete-pool). If Terraform
+  deleted them, import them into the state again. Then run `terraform apply` before you delete the cloud.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
@@ -265,7 +148,7 @@ follow the steps in [Delete the cloud](#delete-the-cloud) again.
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_anyscale_cloud_name"></a> [anyscale\_cloud\_name](#input\_anyscale\_cloud\_name) | (Required) The name of the Anyscale Cloud to register. It can't be changed later.<br/><br/>If you already registered these resources with the Anyscale CLI, use that cloud's name and also set<br/>`anyscale_cloud_id`. Otherwise Terraform takes over the cloud, or registers a second one if the name is different.<br/><br/>ex:<pre>anyscale_cloud_name = "my-anyscale-cloud"</pre> | `string` | n/a | yes |
+| <a name="input_anyscale_cloud_name"></a> [anyscale\_cloud\_name](#input\_anyscale\_cloud\_name) | (Required) The name of the Anyscale Cloud to register. It can't be changed later.<br/><br/>Choose a name that no other cloud in your organization uses. If you already registered these resources with the<br/>Anyscale CLI, use that cloud's name and also set `anyscale_cloud_id`.<br/><br/>ex:<pre>anyscale_cloud_name = "my-anyscale-cloud"</pre> | `string` | n/a | yes |
 | <a name="input_anyscale_google_region"></a> [anyscale\_google\_region](#input\_anyscale\_google\_region) | (Required) Google region to deploy Anyscale resources. | `string` | n/a | yes |
 | <a name="input_anyscale_google_zone"></a> [anyscale\_google\_zone](#input\_anyscale\_google\_zone) | (Required) Google zone to deploy Anyscale resources. | `string` | n/a | yes |
 | <a name="input_billing_account_id"></a> [billing\_account\_id](#input\_billing\_account\_id) | (Required) Google billing account ID to deploy Anyscale resources. | `string` | n/a | yes |
