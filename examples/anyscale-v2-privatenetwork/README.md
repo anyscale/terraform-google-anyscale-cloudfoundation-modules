@@ -27,7 +27,12 @@ live cloud differs from this configuration in any of these, applying deletes the
 `must be replaced`, stop, and make the configuration match the live cloud. A deleted cloud can't be restored. Follow
 [If you already registered this cloud with the CLI](#if-you-already-registered-this-cloud-with-the-cli).
 
-Later, any change that replaces the Memorystore instance also replaces the cloud. Read each plan before you apply it.
+Later, a plan that replaces the Memorystore instance also replaces the cloud. Read each plan before you apply it.
+
+If the instance was rebuilt outside Terraform under the same name, the plan doesn't replace the cloud and gives no
+warning, and the cloud can keep the old endpoint. Before you rely on head node fault tolerance again, compare the
+instance's address with the `memorystore_endpoint` that `terraform state show anyscale_cloud.this` shows. An imported
+cloud shows none. The provider can change the endpoint only by replacing the cloud.
 
 ## What it builds
 

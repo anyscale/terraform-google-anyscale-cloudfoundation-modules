@@ -177,7 +177,7 @@ variable "existing_firewall_policy_name" {
     (Optional) The name of an existing firewall policy in the Shared VPC project.
 
     Used only to register the Anyscale Cloud, and only when `enable_anyscale_vpc_firewall` is `false`. The policy must be associated with the VPC.
-    If the firewall is turned off and this is `null`, the cloud is registered without a firewall policy. The VPC still needs the firewall rules listed in the README.
+    Set it if you turn the firewall off. With `null`, Terraform sends no firewall policy to Anyscale, which might reject a new cloud without one. The VPC still needs the firewall rules listed in the README.
 
     ex:
     ```

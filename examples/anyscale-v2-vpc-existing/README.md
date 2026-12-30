@@ -48,6 +48,9 @@ You need:
   requirements](https://docs.anyscale.com/administration/cloud-deployment/deploy-gcp-cloud#3-choose-an-anyscale-cloud-deployment-method).
   The firewall policy must be associated with the VPC.
 - Private Service Access enabled on the VPC, for FileStore.
+- For [Anyscale services](https://docs.anyscale.com/services), a [proxy-only
+  subnet](https://cloud.google.com/load-balancing/docs/proxy-only-subnets) in the VPC, in the same region as the cloud,
+  and firewall rules that let traffic from it reach the clusters.
 - An Anyscale token. Install the Anyscale CLI and run `anyscale login`, which writes the token file the provider
   reads, or export `ANYSCALE_CLI_TOKEN`. Don't put the token in a `.tf` or `.tfvars` file.
 

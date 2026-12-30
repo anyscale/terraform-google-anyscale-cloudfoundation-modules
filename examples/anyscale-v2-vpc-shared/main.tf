@@ -24,7 +24,7 @@ locals {
   # The firewall is attached to the VPC by its ID. Null unless both parts are set, because a null in a template is an error.
   existing_vpc_id = var.shared_vpc_project_id != null && var.existing_vpc_name != null ? "projects/${var.shared_vpc_project_id}/global/networks/${var.existing_vpc_name}" : null
 
-  # The policy this module creates, or else the existing one. Null when there is neither, so the cloud is registered without one.
+  # The policy this module creates, or else the existing one. Null when there is neither, so none is sent to Anyscale.
   firewall_policy_name = try(coalesce(module.google_anyscale_v2_vpc_shared.vpc_firewall_policy_name, var.existing_firewall_policy_name), null)
 }
 

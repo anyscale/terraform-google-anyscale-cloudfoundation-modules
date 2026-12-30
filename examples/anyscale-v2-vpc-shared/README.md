@@ -128,9 +128,9 @@ enable_anyscale_vpc_firewall  = false
 existing_firewall_policy_name = "my-firewall-policy"
 ```
 
-If you leave out `existing_firewall_policy_name`, the cloud is registered without a firewall policy. That doesn't open
-or close any port, but Anyscale then has no policy name on record, and `anyscale cloud verify` reports the firewall
-policy as failed. You can add the name later, and the cloud is updated in place.
+Always give the name. Without it, Terraform sends no firewall policy to Anyscale. That hasn't been tested with a new
+cloud, and Anyscale might reject it. `anyscale cloud verify` also reports the firewall policy as failed. You can add the
+name later, and the cloud is updated in place. The name itself doesn't open or close any port.
 
 In both cases Terraform doesn't check the VPC's rules, and the apply can succeed when clusters can't work. The VPC must
 allow:
@@ -223,6 +223,9 @@ the same run deletes the firewall and Anyscale's way to sign in while the cloud 
 
 1. Delete the cloud's services, stop its workloads, and back up anything you need from the bucket. Deleting a service
    can leave its load balancer behind; deleting the cloud removes it.
+
+   Note the `controlplane_service_account_email` that `terraform state show anyscale_cloud.this` shows. You need it in
+   step 4, when the cloud is no longer in the state.
 2. Delete only the cloud:
 
    ```sh
@@ -241,13 +244,17 @@ the same run deletes the firewall and Anyscale's way to sign in while the cloud 
 3. Confirm in the Anyscale console, signed in to the organization that owns the cloud, that the cloud is gone.
    Terraform's own success isn't proof, because a deletion request that times out and is then refused access counts as
    deleted. If the cloud is still there, stop, and keep the Google Cloud resources: Anyscale needs them to delete it.
-4. Empty the bucket, then delete the Google Cloud resources:
+4. In the host project, remove the Compute Network User role that you granted to that account for this deployment.
+   Remove only that grant.
+5. Empty the bucket, then delete the Google Cloud resources:
 
    ```sh
    terraform destroy
    ```
 
-5. Remove `anyscale_cloud_id` from `terraform.tfvars` before you use this configuration again.
+   This deletes the firewall policy if this example created it. A policy that you already had stays.
+
+6. Remove `anyscale_cloud_id` from `terraform.tfvars` before you use this configuration again.
 
 ### If a plan can't find the cloud
 
@@ -333,7 +340,7 @@ follow the steps in [Delete the cloud](#delete-the-cloud) again.
 | <a name="input_anyscale_cloud_id"></a> [anyscale\_cloud\_id](#input\_anyscale\_cloud\_id) | (Optional) The ID of the Anyscale Cloud, once it exists.<br/><br/>Set this in two cases:<br/>  - After the first apply, to the `anyscale_cloud_id` output. Applying again labels the resources with the cloud ID.<br/>  - Before the first apply, if the cloud is already registered. Terraform then imports the cloud instead of creating one.<br/><br/>Keep it set afterwards. Every plan then checks that the token can see a cloud with this ID and name.<br/><br/>ex:<pre>anyscale_cloud_id = "cld_1234567890abcdef"</pre> | `string` | `null` | no |
 | <a name="input_anyscale_deploy_env"></a> [anyscale\_deploy\_env](#input\_anyscale\_deploy\_env) | (Optional) Anyscale deploy environment. Used in resource names and tags. | `string` | `"production"` | no |
 | <a name="input_enable_anyscale_vpc_firewall"></a> [enable\_anyscale\_vpc\_firewall](#input\_enable\_anyscale\_vpc\_firewall) | (Optional) Determines if the Anyscale VPC Firewall is created.<br/><br/>ex:<pre>enable_anyscale_vpc_firewall = true</pre> | `bool` | `true` | no |
-| <a name="input_existing_firewall_policy_name"></a> [existing\_firewall\_policy\_name](#input\_existing\_firewall\_policy\_name) | (Optional) The name of an existing firewall policy in the Shared VPC project.<br/><br/>Used only to register the Anyscale Cloud, and only when `enable_anyscale_vpc_firewall` is `false`. The policy must be associated with the VPC.<br/>If the firewall is turned off and this is `null`, the cloud is registered without a firewall policy. The VPC still needs the firewall rules listed in the README.<br/><br/>ex:<pre>existing_firewall_policy_name = "anyscale-firewall-policy"</pre> | `string` | `null` | no |
+| <a name="input_existing_firewall_policy_name"></a> [existing\_firewall\_policy\_name](#input\_existing\_firewall\_policy\_name) | (Optional) The name of an existing firewall policy in the Shared VPC project.<br/><br/>Used only to register the Anyscale Cloud, and only when `enable_anyscale_vpc_firewall` is `false`. The policy must be associated with the VPC.<br/>Set it if you turn the firewall off. With `null`, Terraform sends no firewall policy to Anyscale, which might reject a new cloud without one. The VPC still needs the firewall rules listed in the README.<br/><br/>ex:<pre>existing_firewall_policy_name = "anyscale-firewall-policy"</pre> | `string` | `null` | no |
 | <a name="input_existing_vpc_name"></a> [existing\_vpc\_name](#input\_existing\_vpc\_name) | (Required) An existing VPC Name.<br/><br/>If provided, this module will skip creating a new VPC with the Anyscale VPC module.<br/>An existing VPC Subnet Name (`existing_vpc_subnet_name`) is also required if this is provided.<br/><br/>ex:<pre>existing_vpc_name = "anyscale-vpc"</pre> | `string` | `null` | no |
 | <a name="input_existing_vpc_subnet_name"></a> [existing\_vpc\_subnet\_name](#input\_existing\_vpc\_subnet\_name) | (Required) Existing subnet name to create Anyscale resources in.<br/><br/>If provided, this will skip creating resources with the Anyscale VPC module.<br/>An existing VPC Name (`existing_vpc_name`) is also required if this is provided.<br/><br/>ex:<pre>existing_vpc_subnet_name = "anyscale-subnet"</pre> | `string` | `null` | no |
 | <a name="input_labels"></a> [labels](#input\_labels) | (Optional) A map of labels to all resources that accept labels. | `map(string)` | <pre>{<br/>  "environment": "test",<br/>  "test": true<br/>}</pre> | no |
