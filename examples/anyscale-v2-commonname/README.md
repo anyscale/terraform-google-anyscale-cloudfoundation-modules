@@ -49,8 +49,8 @@ You need:
 the token and lets only that organization sign in to the Google Cloud project. If you later plan with a token for another
 organization, the plan changes the workload identity provider's `attribute_condition`. Applying it would lock out the
 organization that owns the cloud. Once `anyscale_cloud_id` is set, a normal plan or apply stops with an error instead.
-**Destroy has no such protection**: with the wrong token it can delete the Google Cloud resources and leave the cloud
-behind. See [Delete the cloud](#delete-the-cloud).
+**Destroy has no such protection**: with the wrong token, a plain `terraform destroy` can delete the Google Cloud
+resources and leave the cloud behind. Delete in two steps, as in [Delete the cloud](#delete-the-cloud).
 
 ## Create the cloud
 
@@ -166,43 +166,33 @@ stay on the release of this module that you already use, or follow the [`anyscal
 
 ## Delete the cloud
 
-`terraform destroy` deletes the Anyscale Cloud as well as the Google Cloud resources, including the project. This can't
-be undone, and it also deletes a cloud that you imported.
+Delete the cloud first, check that it is gone, and only then delete the Google Cloud resources, including the project.
+This can't be undone, and it also applies to a cloud that you imported.
 
-**Before you destroy, make sure the plan deletes the cloud.** If your token belongs to another organization or has lost
-access, the provider treats the cloud as already deleted. The destroy plan then lists only the Google Cloud resources,
-with no warning, even when `anyscale_cloud_id` is set. Applying it deletes the project and Anyscale's way to sign in,
-while the cloud still exists.
+**Don't run `terraform destroy` alone: it skips the check in step 3.** If Terraform wrongly counts the cloud as deleted,
+the same run deletes the project and Anyscale's way to sign in while the cloud still exists.
 
-1. Check that your Anyscale token belongs to the organization that owns the cloud: `anyscale cloud list`, run with the
-   same token, must show the cloud's name and ID. Then run:
+1. Delete the cloud's services, stop its workloads, and back up anything you need from the bucket. Deleting a service
+   can leave its load balancer behind; deleting the cloud removes it.
+2. Delete only the cloud:
 
    ```sh
-   terraform plan -destroy
+   terraform destroy -target=anyscale_cloud.this
    ```
 
-   Go on only if the plan has the full line `anyscale_cloud.this will be destroyed`, with the `id` you expect below it.
-   The address alone proves nothing: Terraform also prints `anyscale_cloud.this: Refreshing state...` for a cloud that
-   it then leaves out of the plan. **If the full line is missing, stop**, unless you have confirmed in the Anyscale
-   console, signed in to the organization that owns the cloud, that it is already gone. This holds after an earlier
-   destroy too, because the provider can count a cloud as deleted while it still exists.
-2. Delete the cloud's services and stop its workloads. Deleting a service can leave its load balancer behind; deleting
-   the cloud removes it.
-3. Back up anything you need, and empty the bucket. A bucket that isn't empty stops the destroy after the cloud is
-   already gone.
-4. Run `terraform destroy` with the same token, and without `-auto-approve`. Before you answer `yes`, look again for the
-   full line `anyscale_cloud.this will be destroyed` with the `id` you expect. If it is missing, answer `no`,
-   unless you have confirmed, as in step 1, that the cloud is already gone.
+   Answer `yes` only if the plan says `anyscale_cloud.this will be destroyed`, with the `id` you expect, and
+   `1 to destroy`. If it says `No changes` instead, the token is wrong or the cloud is already gone: stop and check. The
+   warning about resource targeting is expected. Deleting the cloud can take several minutes.
+3. Confirm in the Anyscale console, signed in to the organization that owns the cloud, that the cloud is gone.
+   Terraform's own success isn't proof, because a deletion request that times out and is then refused access counts as
+   deleted. If the cloud is still there, stop, and keep the Google Cloud resources: Anyscale needs them to delete it.
+4. Empty the bucket, then delete the Google Cloud resources:
 
-   Terraform deletes the cloud first, then the Google Cloud resources, because Anyscale signs in through the identity
-   pool and uses the access service account to remove the load balancers. Deleting the cloud can take several minutes,
-   and times out after 30. If it fails, fix what the error names and repeat this step.
-5. Confirm in the Anyscale console, signed in to the organization that owns the cloud, that the cloud is gone. **A
-   destroy that finishes isn't proof**: if deleting the cloud times out and the token has lost access, the provider
-   counts the cloud as deleted, with no warning. If the cloud is still there, Anyscale may need its way to sign in back
-   before it can delete it. See
-   [If the identity pool was deleted before the cloud](#if-the-identity-pool-was-deleted-before-the-cloud).
-6. Once the cloud is gone, remove `anyscale_cloud_id` from `terraform.tfvars` before you use this configuration again.
+   ```sh
+   terraform destroy
+   ```
+
+5. Remove `anyscale_cloud_id` from `terraform.tfvars` before you use this configuration again.
 
 ### If a plan can't find the cloud
 
@@ -219,9 +209,13 @@ organization's token, it also locks out the organization that owns the cloud.
 
 ### If the identity pool was deleted before the cloud
 
-Anyscale then can't sign in, so the cloud can't be deleted cleanly. Google Cloud keeps a deleted pool and its provider for
-30 days, and you can't reuse their IDs until then. If the project was deleted too, restore it first with
-`gcloud projects undelete <project ID>`, which also works for 30 days. Then restore both:
+Anyscale then can't sign in, so the cloud can't be deleted cleanly.
+
+**If the project is gone too, stop.** Don't apply again, because that creates a new project instead of restoring this
+one. Contact Anyscale support. Google Cloud can restore a deleted project for 30 days.
+
+If the project and the Terraform state still exist, restore the pool and its provider. Google Cloud keeps them for 30
+days after they are deleted:
 
 ```sh
 gcloud iam workload-identity-pools undelete <pool ID> --location=global --project=<project ID>
