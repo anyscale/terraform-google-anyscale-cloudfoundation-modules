@@ -86,13 +86,13 @@ plan says `1 to import` and `0 to destroy`.** The fixed settings are the cloud p
 stack (virtual machines), the region, the project, the workload identity provider, the VPC, the Shared VPC host project,
 the Memorystore instance (none here), the access service account, and whether the cloud is private (this one is public).
 
-1. Start from the Terraform state that manages these resources. In `terraform.tfvars`, remove `anyscale_org_id`, and set
-   `anyscale_cloud_name` and `anyscale_cloud_id` to the name and ID that `anyscale cloud list` shows. For your
-   own firewall policy, use the settings from [Create the cloud](#create-the-cloud), with the policy that the cloud was
-   registered with.
+1. Start from the Terraform state that manages these resources: use the same backend, or copy `terraform.tfstate` and
+   `terraform.tfvars` into this folder. In `terraform.tfvars`, remove `anyscale_org_id`, and set `anyscale_cloud_name`
+   and `anyscale_cloud_id` to the name and ID that `anyscale cloud list` shows. For your own firewall policy, use
+   the settings from [Create the cloud](#create-the-cloud), with the policy that the cloud was registered with.
 2. Applying turns off automatic user access, lineage tracking and aggregated logs. To keep one, add
    `auto_add_user = true`, `lineage_tracking_enabled = true` or `aggregated_logs_enabled = true` to the `anyscale_cloud`
-   resource in `cloud.tf`.
+   resource in `cloud.tf`. Organizations that use role bindings refuse `auto_add_user = true`.
 3. Run `terraform init -upgrade` and `terraform plan`. New labels and descriptions are expected. If the plan changes
    another setting of the cloud that you want to keep, set it in `cloud.tf` and plan again.
 4. When the plan says `1 to import` and `0 to destroy`, run `terraform apply`. Keep `anyscale_cloud_id` set.
@@ -115,7 +115,8 @@ policy.
    terraform destroy
    ```
 
-   If new files stop the destroy, run both commands again.
+   If new files stop the destroy, run both commands again. If the cloud has run a service, removing its load balancer can
+   take longer than the 30 minutes that the provider waits. In that case, run `terraform destroy` again.
 3. In the host project, remove the Compute Network User role that you granted to that account.
 4. Remove `anyscale_cloud_id` from `terraform.tfvars` before you use this configuration again.
 

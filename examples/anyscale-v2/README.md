@@ -19,10 +19,11 @@ and empty the bucket, and then run `terraform destroy`.
 
 During registration, the CLI checks your project. Answering `N` cancels registration.
 
-- It offers to enable the Infrastructure Manager API (`config.googleapis.com`) if that is off. If you answer `y`, that
-  changes your project outside Terraform.
+- It offers to enable the Infrastructure Manager API (`config.googleapis.com`) if that is off. Answering `y` changes your
+  project outside Terraform. After `N`, the CLI finishes its other checks before it stops.
 - It asks whether the access service account's permissions are enough. Answer `y`: the module gives it a custom role
   instead of Editor or Owner.
+- After its checks, it asks whether to proceed with creating the cloud. Answer `y`.
 
 Every other example here registers the cloud with the
 [Anyscale provider](https://registry.terraform.io/providers/anyscale/anyscale/latest), so one apply creates the Google
