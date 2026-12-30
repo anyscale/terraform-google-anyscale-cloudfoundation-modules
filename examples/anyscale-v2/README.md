@@ -11,6 +11,26 @@ Creates a v2 stack including:
 - VPC Firewall
 - FileStore
 
+## Register the cloud
+
+This example creates only the Google Cloud resources. You register the Anyscale Cloud yourself with the Anyscale CLI: the
+`registration_command` output has the command. Terraform doesn't know about that cloud, so delete it with the CLI and check
+that it is gone before you run `terraform destroy`.
+
+Every other example here registers the cloud with the
+[Anyscale provider](https://registry.terraform.io/providers/anyscale/anyscale/latest), so one apply creates the Google
+Cloud resources and the cloud. Start with [`anyscale-v2-commonname`](../anyscale-v2-commonname/), or choose the one that
+matches what you already have:
+
+- [`anyscale-v2-no_filestore`](../anyscale-v2-no_filestore/): no Filestore
+- [`anyscale-v2-existingproject`](../anyscale-v2-existingproject/): an existing project
+- [`anyscale-v2-existingidentityfederation`](../anyscale-v2-existingidentityfederation/): an existing project and workload
+  identity provider
+- [`anyscale-v2-vpc-existing`](../anyscale-v2-vpc-existing/): an existing project and VPC, as a private cloud
+- [`anyscale-v2-vpc-shared`](../anyscale-v2-vpc-shared/): an existing project and Shared VPC
+- [`anyscale-v2-privatenetwork`](../anyscale-v2-privatenetwork/): a new project and VPC, as a private cloud, with Memorystore
+- [`anyscale-v2-kitchensink`](../anyscale-v2-kitchensink/): as many inputs as possible, with Memorystore
+
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
 
