@@ -40,19 +40,19 @@ These modules are designed with best practices in mind, ensuring a secure, effic
 If you choose to disable a module, creating and managing that resource shifts to you. This flexibility is ideal if you have existing network setups (e.g., VPCs) or need tailored configurations for Buckets, IAM, Filestore, or other services. The Anyscale GCP Terraform Modules are particularly useful for integrating Anyscale components with pre-existing infrastructure, ensuring a smooth blend between what you already have and need.
 
 ## Examples
-The examples folder has several common use cases that have been tested. These include:
+The examples folder has complete configurations for common use cases. All but `anyscale-v2` register the Anyscale Cloud with the [Anyscale provider](https://registry.terraform.io/providers/anyscale/anyscale/latest), so one `terraform apply` creates the Google Cloud resources and the cloud.
 
 * Anyscale v2
-  * [anyscale-v2-commonname](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-commonname): Build everything, use a common name for all resources
+  * [anyscale-v2-commonname](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-commonname): Build everything, use a common name for all resources. The [getting started guide](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/blob/main/getting-started.md) follows this one
   * [anyscale-v2-privatenetwork](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-privatenetwork): Build everything but with a private network - includes Memorystore resources
   * [anyscale-v2-existingproject](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-existingproject): Build everything except the project
   * [anyscale-v2-kitchensink](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-kitchensink): Build everything with as many parameters as possible
-  * [anyscale-v2-vpc-shared](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-vpc-shared): Build evertything but use an existing VPC shared from a different Anyscale Project
-  * [anyscale-v2-existingidentityfederation](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-existingidentityfederation): Use an existing Workload Identity Federation Ressource and Project.
+  * [anyscale-v2-vpc-existing](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-vpc-existing): Use an existing project and VPC, as a private cloud
+  * [anyscale-v2-vpc-shared](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-vpc-shared): Use an existing project and a VPC shared from a different Google Cloud project
+  * [anyscale-v2-existingidentityfederation](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-existingidentityfederation): Use an existing project and Workload Identity Federation provider
   * [anyscale-v2-no_filestore](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-no_filestore): Build everything except for the Filestore service, use a common name for all resources
+  * [anyscale-v2](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2): Build everything with the fewest parameters, and register the cloud with the Anyscale CLI
 
-
-These examples will include an output that can be run with the Anyscale CLI to build an Anyscale Cloud with the Google resources.
 Additional examples can be requested via an [issues] ticket.
 
 ## Usage
@@ -78,64 +78,96 @@ module "google_anyscale_v2" {
 }
 ```
 
+### Register the cloud with the Anyscale provider (recommended)
+
+The module builds the Google Cloud resources. To register them as an Anyscale Cloud in the same `terraform apply`, add the [Anyscale provider](https://registry.terraform.io/providers/anyscale/anyscale/latest) to the configuration:
+
+```hcl
+terraform {
+  required_providers {
+    anyscale = {
+      source  = "anyscale/anyscale"
+      version = ">= 0.52.0"
+    }
+  }
+}
+
+provider "google" {
+  region = "us-central1"
+}
+
+# Reads the API token from ANYSCALE_CLI_TOKEN, or from the file that `anyscale login` writes.
+provider "anyscale" {}
+
+resource "anyscale_cloud" "this" {
+  name             = "my-anyscale-cloud"
+  cloud_provider   = "GCP"
+  compute_stack    = "VM"
+  region           = module.google_anyscale_v2.public_subnet_region
+  is_private_cloud = false
+
+  gcp_config {
+    project_id                         = module.google_anyscale_v2.project_id
+    provider_name                      = module.google_anyscale_v2.iam_workload_identity_provider_name
+    vpc_name                           = module.google_anyscale_v2.vpc_name
+    subnet_names                       = [module.google_anyscale_v2.public_subnet_name]
+    firewall_policy_names              = [module.google_anyscale_v2.vpc_firewall_policy_name]
+    controlplane_service_account_email = module.google_anyscale_v2.iam_anyscale_access_service_acct_email
+    dataplane_service_account_email    = module.google_anyscale_v2.iam_anyscale_cluster_node_service_acct_email
+  }
+
+  object_storage {
+    bucket_name = module.google_anyscale_v2.cloudstorage_bucket_url
+  }
+
+  file_storage {
+    file_storage_id = module.google_anyscale_v2.filestore_id
+    mount_path      = module.google_anyscale_v2.filestore_fileshare_name
+    mount_targets   = [{ address = module.google_anyscale_v2.filestore_ip_addresses[0] }]
+  }
+
+  # On destroy, Anyscale uses the module's resources to remove load balancers, so they must outlive the cloud.
+  depends_on = [module.google_anyscale_v2]
+}
+```
+
+The token must belong to the organization in `anyscale_organization_id`. `terraform destroy` deletes the cloud, then the Google Cloud resources.
+
+For the complete version, see [anyscale-v2-commonname](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-commonname). It takes the organization ID from the token, adds the proxy-only subnet that Anyscale Services uses, and labels the resources with the cloud ID. Its README also covers importing a cloud that you registered with the CLI.
+
 ### Cloud Registration Command
 
-Each example includes an example `anyscale cloud register` command for creating the Cloud.
+If you don't use the Anyscale provider, register the cloud with the Anyscale CLI. The [anyscale-v2](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2) example prints the command with your values in its `registration_command` output.
 
-Example Anyscale Cloud registration command for GCP:
+Example Anyscale Cloud registration command for GCP. The last two flags are only for clouds with Memorystore and for private clouds:
 ```bash
 anyscale cloud register --provider gcp \
---name gce-anyscale-tf-test-1 \
+--name my-anyscale-cloud \
 --vpc-name anyscale-tf-test-1 \
 --subnet-names anyscale-tf-test-1-subnet-uscentral1 \
---filestore-instance-id anyscale-tf-test-1  \
---filestore-location us-central1-a \
---anyscale-service-account-email anyscale-tf-test-1-crossacc@gcp-register-cloud-1.iam.gserviceaccount.com \
---instance-service-account-email anyscale-tf-test-1-cluster@gcp-register-cloud-1.iam.gserviceaccount.com \
---firewall-policy-names anyscale-tf-test-1-fw  \
+--filestore-instance-id anyscale-tf-test-1 \
+--filestore-location us-central1-b \
+--anyscale-service-account-email anyscale-access@my-project.iam.gserviceaccount.com \
+--instance-service-account-email anyscale-cluster@my-project.iam.gserviceaccount.com \
+--firewall-policy-names anyscale-tf-test-1-fw \
 --cloud-storage-bucket-name anyscale-tf-test-1 \
 --region us-central1 \
---project-id gcp-register-cloud-dogfood-1 \
---provider-name projects/123456789012/locations/global/workloadIdentityPools/anyscale-tf-test-1/providers/private-cloud
---memorystore-instance-name anyscale-memorystore
+--project-id my-project \
+--provider-name projects/123456789012/locations/global/workloadIdentityPools/anyscale-tf-test-1/providers/private-cloud \
+--memorystore-instance-name projects/my-project/locations/us-central1/instances/anyscale-memorystore \
 --private-network
 ```
 
 ### Cloud Resource Creation Command
 
-All example modules now include an `anyscale_cloud_resource_yaml` output that generates a YAML configuration file compatible with the `anyscale cloud resource create` command to enable multi-resource Clouds.
-
-Once a Cloud is initialized using `anyscale cloud register`, additional resources can be added using the following command:
+A cloud can have more than one set of resources. With the Anyscale provider, add them with [`anyscale_cloud_resource`](https://registry.terraform.io/providers/anyscale/anyscale/latest/docs/resources/cloud_resource). With the CLI, use the `anyscale_cloud_resource_yaml` output of the `anyscale-v2` example that built the additional resources:
 
 ```bash
 # Save the YAML output to a file
 terraform output -raw anyscale_cloud_resource_yaml > cloud-resource.yaml
 
-# Create the cloud resource using the YAML file
-anyscale cloud resource create --resources-file cloud-resource.yaml
-```
-
-Example Anyscale Cloud resource YAML for GCP:
-```yaml
-name: vm-gcp-us-central1
-provider: GCP
-compute_stack: VM
-region: us-central1
-networking_mode: PUBLIC
-object_storage:
-  bucket_name: gs://anyscale-bucket-name
-file_storage:
-  file_storage_id: projects/my-project/locations/us-central1-a/instances/anyscale-filestore
-gcp_config:
-  project_id: my-project-id
-  vpc_name: anyscale-vpc
-  subnet_names:
-    - anyscale-vpc-public
-  firewall_policy_names:
-    - anyscale-firewall-policy
-  anyscale_service_account_email: anyscale-access@my-project.iam.gserviceaccount.com
-  cluster_service_account_email: anyscale-cluster@my-project.iam.gserviceaccount.com
-  provider_name: projects/123456789012/locations/global/workloadIdentityPools/anyscale-pool/providers/anyscale-provider
+# Add the resources to an existing cloud
+anyscale cloud resource create --cloud my-anyscale-cloud --file cloud-resource.yaml
 ```
 
 ## Reporting Issues
@@ -223,6 +255,7 @@ None
 | <a name="input_anyscale_iam_access_service_acct_description"></a> [anyscale\_iam\_access\_service\_acct\_description](#input\_anyscale\_iam\_access\_service\_acct\_description) | (Optional) The description of the IAM role that will be created for Anyscale access.<br/><br/>ex:<pre>anyscale_iam_access_service_acct_description = "Anyscale Cross Account Access"</pre> | `string` | `null` | no |
 | <a name="input_anyscale_iam_access_service_acct_name"></a> [anyscale\_iam\_access\_service\_acct\_name](#input\_anyscale\_iam\_access\_service\_acct\_name) | (Optional - forces new resource) IAM Access Service Account Name<br/><br/>The name of the IAM role that will be created for Anyscale access.<br/>- If left `null`, will default to `anyscale_iam_access_service_acct_name_prefix`.<br/>- If provided, overrides the `anyscale_iam_access_service_acct_name_prefix` variable.<br/>- It needs to be > 4 chars and < 28 chars.<br/><br/>ex:<pre>anyscale_iam_access_service_acct_name = "anyscale-crossacct-access"</pre> | `string` | `null` | no |
 | <a name="input_anyscale_iam_access_service_acct_name_prefix"></a> [anyscale\_iam\_access\_service\_acct\_name\_prefix](#input\_anyscale\_iam\_access\_service\_acct\_name\_prefix) | (Optional - forces new resource) IAM Access Role Name Prefix<br/><br/>Creates a unique IAM Service Account name beginning with the specified prefix.<br/>- If `anyscale_iam_access_service_acct_name` is provided, it will override this variable.<br/>- The variable `common_prefix` is a fall-back prefix if this is not provided.<br/>- Default is `null` but is set to `anyscale-crossacct-` in a local variable.<br/>- It needs to be > 4 chars and < 20 chars.<br/><br/>ex:<pre>anyscale_iam_access_service_acct_name_prefix = "anyscale-crossacct-"</pre> | `string` | `null` | no |
+| <a name="input_anyscale_loggingsink_filter"></a> [anyscale\_loggingsink\_filter](#input\_anyscale\_loggingsink\_filter) | (Optional) The filter for the `_Default` Log Sink. Only log entries that match it are routed to the sink's destination. Only applies when `enable_anyscale_loggingsink` is true.<br/><br/>The default is Google's built-in filter for this sink. It keeps Admin Activity, System Event, and Access Transparency audit logs out of `_Default`; Google already stores them in the `_Required` bucket, and a second copy in `_Default` can raise costs. Other audit logs, such as Data Access, still go to `_Default`.<br/><br/>- A custom filter replaces the default. Include the default's text to keep those audit logs out.<br/>- Applying replaces whatever filter the sink has now, so some log entries can start arriving and others can stop. That filter can differ from the default even if nobody edited it, for example where the organization or folder sets its own. To keep it, put it in this variable before you apply. The first plan shows only a new sink, not the filter it replaces.<br/>- `null` uses the default.<br/>- `""` removes the filter, so everything the exclusion filter doesn't match is routed. The first apply on a new install leaves the sink's current filter in place, built-in or custom. If there is one, the next plan shows its removal and a second apply removes it.<br/><br/>ex:<pre>hcl<br/>anyscale_loggingsink_filter = "severity>=ERROR"</pre> | `string` | `"NOT LOG_ID(\"cloudaudit.googleapis.com/activity\") AND NOT LOG_ID(\"externalaudit.googleapis.com/activity\") AND NOT LOG_ID(\"cloudaudit.googleapis.com/system_event\") AND NOT LOG_ID(\"externalaudit.googleapis.com/system_event\") AND NOT LOG_ID(\"cloudaudit.googleapis.com/access_transparency\") AND NOT LOG_ID(\"externalaudit.googleapis.com/access_transparency\")"` | no |
 | <a name="input_anyscale_memorystore_display_name"></a> [anyscale\_memorystore\_display\_name](#input\_anyscale\_memorystore\_display\_name) | (Optional) Memorystore Display Name<br/><br/>The display name of the Memorystore instance used for Anyscale Services Head Node HA.<br/>Must start with a lowercase letter followed by up to 62 lowercase letters, numbers, or hyphens, and cannot end with a hyphen.<br/><br/>ex:<pre>anyscale_memorystore_display_name = "Anyscale Memorystore"</pre> | `string` | `null` | no |
 | <a name="input_anyscale_memorystore_labels"></a> [anyscale\_memorystore\_labels](#input\_anyscale\_memorystore\_labels) | (Optional) Memorystore Labels<br/><br/>A map of labels to be added to the Memorystore instance.<br/>Duplicate labels in `labels` will be overwritten by labels in `anyscale_memorystore_labels`.<br/><br/>ex:<pre>anyscale_memorystore_labels = {<br/>  application = "Anyscale",<br/>  environment = "prod"<br/>}</pre> | `map(string)` | `{}` | no |
 | <a name="input_anyscale_memorystore_name"></a> [anyscale\_memorystore\_name](#input\_anyscale\_memorystore\_name) | (Optional - forces new resource) Memorystore Name<br/><br/>The name of the Memorystore instance used for Anyscale Services Head Node HA.<br/><br/>If left `null`, will default to `anyscale_memorystore_name_prefix`.<br/>If provided, overrides the `anyscale_memorystore_name_prefix` variable.<br/><br/>ex:<pre>anyscale_memorystore_name = "anyscale-memorystore"</pre> | `string` | `null` | no |
@@ -241,6 +274,9 @@ None
 | <a name="input_anyscale_vpc_firewall_policy_name"></a> [anyscale\_vpc\_firewall\_policy\_name](#input\_anyscale\_vpc\_firewall\_policy\_name) | (Optional) The name of the Anyscale VPC Firewall Policy.<br/><br/>ex:<pre>anyscale_vpc_firewall_policy_name = "anyscale-vpc-firewall-policy"</pre> | `string` | `null` | no |
 | <a name="input_anyscale_vpc_name"></a> [anyscale\_vpc\_name](#input\_anyscale\_vpc\_name) | (Optional) VPC name.<br/><br/>The name of the VPC to create.<br/>- If left `null`, will default to `anyscale_vpc_name_prefix`.<br/>- If provided, overrides the `anyscale_vpc_name_prefix` variable.<br/><br/>ex:<pre>anyscale_vpc_name = "anyscale-vpc"</pre> | `string` | `null` | no |
 | <a name="input_anyscale_vpc_name_prefix"></a> [anyscale\_vpc\_name\_prefix](#input\_anyscale\_vpc\_name\_prefix) | (Optional) The prefix of the VPC name.<br/><br/>Creates a unique VPC name beginning with the specified prefix.<br/>- If `anyscale_vpc_name` is provided, it will override this variable.<br/>- The variable `common_prefix` is a fall-back prefix if this is not provided.<br/>- Default is `null` but is set to `anyscale-vpc-` in a local variable.<br/><br/>ex:<pre>anyscale_vpc_name_prefix = "anyscale-vpc-"</pre> | `string` | `null` | no |
+| <a name="input_anyscale_vpc_nat_enable_dynamic_port_allocation"></a> [anyscale\_vpc\_nat\_enable\_dynamic\_port\_allocation](#input\_anyscale\_vpc\_nat\_enable\_dynamic\_port\_allocation) | (Optional) Determines if the NAT allocates ports to each VM dynamically. Only applies when the module creates the NAT gateway (a new VPC with `anyscale_vpc_private_subnet_cidr` set).<br/><br/>- New connections may time out while additional ports are allocated to a VM, which can impact cluster startup.<br/>- Consider increasing `anyscale_vpc_nat_min_ports_per_vm` when enabling dynamic port allocation.<br/>- Disabling dynamic port allocation will break existing NAT connections.<br/><br/>ex:<pre>anyscale_vpc_nat_enable_dynamic_port_allocation = true</pre> | `bool` | `false` | no |
+| <a name="input_anyscale_vpc_nat_max_ports_per_vm"></a> [anyscale\_vpc\_nat\_max\_ports\_per\_vm](#input\_anyscale\_vpc\_nat\_max\_ports\_per\_vm) | (Optional) Maximum number of NAT ports allocated to each VM. Only applies when the module creates the NAT gateway (a new VPC with `anyscale_vpc_private_subnet_cidr` set).<br/><br/>- When dynamic port allocation is enabled, the value must be a power of two between 64 and 65536 and greater than `anyscale_vpc_nat_min_ports_per_vm`.<br/>- Decreasing this value will break existing NAT connections.<br/><br/>ex:<pre>anyscale_vpc_nat_max_ports_per_vm = 8192</pre> | `number` | `65536` | no |
+| <a name="input_anyscale_vpc_nat_min_ports_per_vm"></a> [anyscale\_vpc\_nat\_min\_ports\_per\_vm](#input\_anyscale\_vpc\_nat\_min\_ports\_per\_vm) | (Optional) Minimum number of NAT ports allocated to each VM. Only applies when the module creates the NAT gateway (a new VPC with `anyscale_vpc_private_subnet_cidr` set).<br/><br/>- When dynamic port allocation is disabled, this is the fixed number of ports allocated to each VM. Decreasing this value breaks established connections.<br/>- When dynamic port allocation is enabled, the value must be a power of two between 32 and 32768.<br/>- Increasing this value may result in additional external NAT IP addresses being allocated.<br/><br/>ex:<pre>anyscale_vpc_nat_min_ports_per_vm = 1024</pre> | `number` | `32` | no |
 | <a name="input_anyscale_vpc_private_subnet_cidr"></a> [anyscale\_vpc\_private\_subnet\_cidr](#input\_anyscale\_vpc\_private\_subnet\_cidr) | (Optional) The private subnet to create.<br/><br/>Anyscale recommends a /20 or larger CIDR block, but will accept a /24 or larger with a warning. The Anyscale VPC module will only create one private subnet in one region.<br/><br/>ex:<pre>anyscale_vpc_private_subnet_cidr = "10.100.0.0/20"</pre> | `string` | `null` | no |
 | <a name="input_anyscale_vpc_private_subnet_name"></a> [anyscale\_vpc\_private\_subnet\_name](#input\_anyscale\_vpc\_private\_subnet\_name) | (Optional) The private subnet name.<br/><br/>This VPC terraform will only create one private subnet in one region.<br/>Overrides `anyscale_vpc_private_subnet_suffix` if provided.<br/><br/>ex:<pre>anyscale_vpc_private_subnet_name = "anyscale-private-subnet"</pre> | `string` | `null` | no |
 | <a name="input_anyscale_vpc_private_subnet_suffix"></a> [anyscale\_vpc\_private\_subnet\_suffix](#input\_anyscale\_vpc\_private\_subnet\_suffix) | (Optional) The private subnet suffix.<br/><br/>Prepended with the VPC name and region to create a unique private subnet name.<br/>Overriden by `anyscale_vpc_private_subnet_name`.<br/><br/>ex:<pre>anyscale_vpc_private_subnet_suffix = "private"</pre> | `string` | `"private"` | no |

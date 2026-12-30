@@ -1,0 +1,8 @@
+{
+  "workflows": [
+    {"file": "main.yml", "branch": "main"},
+    {"file": "create-release.yml"},
+    {"file": "release-dry-run.yml"}
+  ],
+  "ignoreChecks": []
+}

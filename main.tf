@@ -125,6 +125,10 @@ module "google_anyscale_vpc" {
   proxy_subnet_name = local.proxy_subnet_name
 
   create_nat = local.create_nat_gw
+
+  nat_min_ports_per_vm               = var.anyscale_vpc_nat_min_ports_per_vm
+  nat_max_ports_per_vm               = var.anyscale_vpc_nat_max_ports_per_vm
+  nat_enable_dynamic_port_allocation = var.anyscale_vpc_nat_enable_dynamic_port_allocation
 }
 
 # ------------------------------
@@ -377,6 +381,7 @@ module "google_anyscale_loggingsink" {
   source              = "./modules/google-anyscale-loggingsink"
   module_enabled      = local.execute_loggingsink_submodule
   anyscale_project_id = coalesce(var.existing_project_id, module.google_anyscale_project.project_id)
+  sink_filter         = var.anyscale_loggingsink_filter
   depends_on = [
     module.google_anyscale_cloudapis
   ]

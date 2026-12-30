@@ -3,6 +3,7 @@
 # Define these secrets as environment variables
 # ---------------------------------------------------------------------------------------------------------------------
 
+# ANYSCALE_CLI_TOKEN (not needed after `anyscale login`)
 
 # ---------------------------------------------------------------------------------------------------------------------
 # REQUIRED VARIABLES
@@ -17,16 +18,19 @@ variable "anyscale_google_zone" {
   type        = string
 }
 
-variable "anyscale_org_id" {
-  description = "(Required) Anyscale Organization ID"
+variable "anyscale_cloud_name" {
+  description = <<-EOF
+    (Required) The name of the Anyscale Cloud to register. It can't be changed later.
+
+    Choose a name that no other cloud in your organization uses. If you already registered these resources with the
+    Anyscale CLI, use that cloud's name and also set `anyscale_cloud_id`.
+
+    ex:
+    ```
+    anyscale_cloud_name = "my-anyscale-cloud"
+    ```
+  EOF
   type        = string
-  validation {
-    condition = (
-      length(var.anyscale_org_id) > 4 &&
-      substr(var.anyscale_org_id, 0, 4) == "org_"
-    )
-    error_message = "The anyscale_org_id value must start with \"org_\"."
-  }
 }
 
 # Project Related Required Variables
@@ -40,6 +44,8 @@ variable "existing_project_id" {
     ```
   EOT
   type        = string
+  # With null, the module would create a new project.
+  nullable = false
 }
 
 variable "existing_vpc_name" {
@@ -117,7 +123,20 @@ variable "anyscale_deploy_env" {
 }
 
 variable "anyscale_cloud_id" {
-  description = "(Optional) Anyscale Cloud ID. Default is `null`."
+  description = <<-EOF
+    (Optional) The ID of the Anyscale Cloud, once it exists.
+
+    Set this in two cases:
+      - After the first apply, to the `anyscale_cloud_id` output. Applying again labels the resources with the cloud ID.
+      - Before the first apply, if the cloud is already registered. Terraform then imports the cloud instead of creating one.
+
+    Keep it set afterwards. Every plan then checks that the token can see a cloud with this ID and name.
+
+    ex:
+    ```
+    anyscale_cloud_id = "cld_1234567890abcdef"
+    ```
+  EOF
   type        = string
   default     = null
   validation {
@@ -151,4 +170,20 @@ variable "enable_anyscale_vpc_firewall" {
   EOT
   type        = bool
   default     = true
+}
+
+variable "existing_firewall_policy_name" {
+  description = <<-EOT
+    (Optional) The name of an existing firewall policy in the Shared VPC project.
+
+    Used only to register the Anyscale Cloud, and only when `enable_anyscale_vpc_firewall` is `false`. The policy must be associated with the VPC.
+    Set it if you turn the firewall off. With `null`, Terraform sends no firewall policy to Anyscale, which might reject a new cloud without one. The VPC still needs the firewall rules listed in the README.
+
+    ex:
+    ```
+    existing_firewall_policy_name = "anyscale-firewall-policy"
+    ```
+  EOT
+  type        = string
+  default     = null
 }

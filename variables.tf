@@ -687,6 +687,80 @@ variable "anyscale_vpc_create_natgw" {
 }
 
 
+variable "anyscale_vpc_nat_min_ports_per_vm" {
+  description = <<-EOT
+    (Optional) Minimum number of NAT ports allocated to each VM. Only applies when the module creates the NAT gateway (a new VPC with `anyscale_vpc_private_subnet_cidr` set).
+
+    - When dynamic port allocation is disabled, this is the fixed number of ports allocated to each VM. Decreasing this value breaks established connections.
+    - When dynamic port allocation is enabled, the value must be a power of two between 32 and 32768.
+    - Increasing this value may result in additional external NAT IP addresses being allocated.
+
+    ex:
+    ```
+    anyscale_vpc_nat_min_ports_per_vm = 1024
+    ```
+  EOT
+  type        = number
+  default     = 32
+
+  validation {
+    condition     = var.anyscale_vpc_nat_min_ports_per_vm >= 32 && var.anyscale_vpc_nat_min_ports_per_vm == floor(var.anyscale_vpc_nat_min_ports_per_vm)
+    error_message = "The `anyscale_vpc_nat_min_ports_per_vm` value must be a whole number of at least 32."
+  }
+
+  validation {
+    condition = (
+      !var.anyscale_vpc_nat_enable_dynamic_port_allocation ||
+      (var.anyscale_vpc_nat_min_ports_per_vm <= 32768 && contains([for i in range(0, 16) : pow(2, i)], var.anyscale_vpc_nat_min_ports_per_vm))
+    )
+    error_message = "When `anyscale_vpc_nat_enable_dynamic_port_allocation` is true, `anyscale_vpc_nat_min_ports_per_vm` must be a power of two between 32 and 32768."
+  }
+}
+
+variable "anyscale_vpc_nat_max_ports_per_vm" {
+  description = <<-EOT
+    (Optional) Maximum number of NAT ports allocated to each VM. Only applies when the module creates the NAT gateway (a new VPC with `anyscale_vpc_private_subnet_cidr` set).
+
+    - When dynamic port allocation is enabled, the value must be a power of two between 64 and 65536 and greater than `anyscale_vpc_nat_min_ports_per_vm`.
+    - Decreasing this value will break existing NAT connections.
+
+    ex:
+    ```
+    anyscale_vpc_nat_max_ports_per_vm = 8192
+    ```
+  EOT
+  type        = number
+  default     = 65536
+
+  validation {
+    condition = (
+      !var.anyscale_vpc_nat_enable_dynamic_port_allocation ||
+      (
+        var.anyscale_vpc_nat_max_ports_per_vm > var.anyscale_vpc_nat_min_ports_per_vm &&
+        contains([for i in range(6, 17) : pow(2, i)], var.anyscale_vpc_nat_max_ports_per_vm)
+      )
+    )
+    error_message = "When `anyscale_vpc_nat_enable_dynamic_port_allocation` is true, `anyscale_vpc_nat_max_ports_per_vm` must be a power of two between 64 and 65536 and greater than `anyscale_vpc_nat_min_ports_per_vm`."
+  }
+}
+
+variable "anyscale_vpc_nat_enable_dynamic_port_allocation" {
+  description = <<-EOT
+    (Optional) Determines if the NAT allocates ports to each VM dynamically. Only applies when the module creates the NAT gateway (a new VPC with `anyscale_vpc_private_subnet_cidr` set).
+
+    - New connections may time out while additional ports are allocated to a VM, which can impact cluster startup.
+    - Consider increasing `anyscale_vpc_nat_min_ports_per_vm` when enabling dynamic port allocation.
+    - Disabling dynamic port allocation will break existing NAT connections.
+
+    ex:
+    ```
+    anyscale_vpc_nat_enable_dynamic_port_allocation = true
+    ```
+  EOT
+  type        = bool
+  default     = false
+}
+
 # --------------------------------------------
 # Anyscale VPC Firewall Variables
 # --------------------------------------------
@@ -1639,4 +1713,25 @@ variable "enable_anyscale_loggingsink" {
   EOT
   type        = bool
   default     = true
+}
+
+variable "anyscale_loggingsink_filter" {
+  description = <<-EOT
+    (Optional) The filter for the `_Default` Log Sink. Only log entries that match it are routed to the sink's destination. Only applies when `enable_anyscale_loggingsink` is true.
+
+    The default is Google's built-in filter for this sink. It keeps Admin Activity, System Event, and Access Transparency audit logs out of `_Default`; Google already stores them in the `_Required` bucket, and a second copy in `_Default` can raise costs. Other audit logs, such as Data Access, still go to `_Default`.
+
+    - A custom filter replaces the default. Include the default's text to keep those audit logs out.
+    - Applying replaces whatever filter the sink has now, so some log entries can start arriving and others can stop. That filter can differ from the default even if nobody edited it, for example where the organization or folder sets its own. To keep it, put it in this variable before you apply. The first plan shows only a new sink, not the filter it replaces.
+    - `null` uses the default.
+    - `""` removes the filter, so everything the exclusion filter doesn't match is routed. The first apply on a new install leaves the sink's current filter in place, built-in or custom. If there is one, the next plan shows its removal and a second apply removes it.
+
+    ex:
+    ```hcl
+    anyscale_loggingsink_filter = "severity>=ERROR"
+    ```
+  EOT
+  type        = string
+  nullable    = false
+  default     = "NOT LOG_ID(\"cloudaudit.googleapis.com/activity\") AND NOT LOG_ID(\"externalaudit.googleapis.com/activity\") AND NOT LOG_ID(\"cloudaudit.googleapis.com/system_event\") AND NOT LOG_ID(\"externalaudit.googleapis.com/system_event\") AND NOT LOG_ID(\"cloudaudit.googleapis.com/access_transparency\") AND NOT LOG_ID(\"externalaudit.googleapis.com/access_transparency\")"
 }

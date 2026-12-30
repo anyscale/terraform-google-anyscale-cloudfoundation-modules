@@ -1,5 +1,6 @@
 # ---------------------------------------------------------------------------------------------------------------------
-# Create core Anyscale v2 Stack resources in Google Cloud with as many variables as possible
+# Create core Anyscale v2 Stack resources in Google Cloud with as many variables as possible,
+# and register them as an Anyscale Cloud
 #   Creates a v2 stack including
 #     - Project
 #     - Enabling Cloud APIs on the Project
@@ -9,6 +10,10 @@
 #     - VPC Firewall
 #     - FileStore (Standard)
 #     - MemoryStore (Redis)
+#     - The Anyscale Cloud that uses them (see cloud.tf)
+#
+#   After the first apply, set anyscale_cloud_id to the anyscale_cloud_id output and apply
+#   again: it labels the resources with the cloud ID and checks that ID on every plan.
 # ---------------------------------------------------------------------------------------------------------------------
 locals {
   full_labels = merge(tomap({
@@ -25,7 +30,7 @@ module "google_anyscale_v2_kitchensink" {
   labels = local.full_labels
 
   anyscale_cloud_id        = var.anyscale_cloud_id
-  anyscale_organization_id = var.anyscale_org_id
+  anyscale_organization_id = data.anyscale_organization.current.id
 
   common_prefix      = "anyscale-ks-"
   use_common_name    = false
