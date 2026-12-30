@@ -14,6 +14,9 @@ locals {
     }),
     var.labels
   )
+
+  # If the region and zones are unset, a later change to the enabled APIs makes the plan replace the clusters and subnets.
+  gke_zones = ["${var.google_region}-b", "${var.google_region}-c"]
 }
 # We need APIs and a VPC for all resources below - no need to create a separate module for this
 module "anyscale_cloudapis" {
@@ -33,6 +36,7 @@ module "gke_standard_autoscaling_vpc" {
   #checkov:skip=CKV_GCP_61:VPC Flow Logs are not required for this example.
   source         = "../../google-anyscale-vpc"
   module_enabled = true
+  google_region  = var.google_region
 
   private_subnet_cidr     = "172.21.100.0/22"
   gke_services_range_cidr = "172.21.104.0/22"
@@ -67,6 +71,9 @@ module "gke_standard_autoscaling" {
   source         = "../"
   module_enabled = true
 
+  gke_region = var.google_region
+  gke_zones  = local.gke_zones
+
   gke_cluster_vpc        = module.gke_standard_autoscaling_vpc.vpc_selflink
   gke_cluster_subnet     = module.gke_standard_autoscaling_vpc.private_subnet_selflink
   ip_range_name_pods     = module.gke_standard_autoscaling_vpc.private_subnet_gke_pod_range_name
@@ -94,6 +101,7 @@ module "standard_gke_no_autoscaling_vpc" {
   #checkov:skip=CKV_GCP_61:VPC Flow Logs are not required for this example.
   source         = "../../google-anyscale-vpc"
   module_enabled = true
+  google_region  = var.google_region
 
   private_subnet_cidr     = "172.22.100.0/22"
   gke_services_range_cidr = "172.22.104.0/22"
@@ -128,6 +136,9 @@ module "standard_gke_no_autoscaling" {
   source         = "../"
   module_enabled = true
 
+  gke_region = var.google_region
+  gke_zones  = local.gke_zones
+
   gke_cluster_vpc        = module.standard_gke_no_autoscaling_vpc.vpc_selflink
   gke_cluster_subnet     = module.standard_gke_no_autoscaling_vpc.private_subnet_selflink
   ip_range_name_pods     = module.standard_gke_no_autoscaling_vpc.private_subnet_gke_pod_range_name
@@ -161,6 +172,7 @@ module "autopilot_gke_vpc" {
   #checkov:skip=CKV_GCP_61:VPC Flow Logs are not required for this example.
   source         = "../../google-anyscale-vpc"
   module_enabled = true
+  google_region  = var.google_region
 
   private_subnet_cidr     = "172.23.100.0/22"
   gke_services_range_cidr = "172.23.104.0/22"
@@ -193,6 +205,9 @@ module "autopilot_gke" {
   # checkov:skip=CKV_GCP_61:VPC Flow Logs are not required for this example.
   source         = "../"
   module_enabled = true
+
+  gke_region = var.google_region
+  gke_zones  = local.gke_zones
 
   gke_cluster_vpc        = module.autopilot_gke_vpc.vpc_selflink
   gke_cluster_subnet     = module.autopilot_gke_vpc.private_subnet_selflink

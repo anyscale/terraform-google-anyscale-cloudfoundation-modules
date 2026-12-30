@@ -24,12 +24,15 @@ module "filestore_vpc" {
 
 # ---------------------------------------------------------------------------------------------------------------------
 # all_defaults
-#   Create a FileStore with all defaults
+#   Create a FileStore with all defaults except the location
 #   Includes creating a VPC
 # ---------------------------------------------------------------------------------------------------------------------
 module "all_defaults" {
   source         = "../"
   module_enabled = true
+
+  # If this is unset, a later change to the enabled APIs makes the plan replace the instance.
+  filestore_location = "${var.google_region}-b"
 
   filestore_vpc_name = module.filestore_vpc.vpc_name
   depends_on = [
@@ -75,6 +78,9 @@ module "test_no_resources" {
 
   module_enabled      = false
   anyscale_project_id = var.google_project_id
+
+  # The module needs a zone even when it creates nothing.
+  filestore_location = "${var.google_region}-b"
 
   filestore_vpc_name = null
 }
