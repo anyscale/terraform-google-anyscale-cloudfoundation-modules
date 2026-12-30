@@ -183,11 +183,12 @@ the same run deletes the project and Anyscale's way to sign in while the cloud s
    Answer `yes` only if the plan says `anyscale_cloud.this will be destroyed`, with the `id` you expect, and
    `1 to destroy`. The warning about resource targeting is expected. Deleting the cloud can take several minutes.
 
-   If it says `No changes` instead, the token is wrong or the cloud is already gone: stop and check. With a wrong token,
-   that run has also removed the cloud from the Terraform state, so the right token alone doesn't fix it. Switch to the
-   right token, make sure `anyscale_cloud_id` is set, and run `terraform plan`. Apply only if it says `1 to import` and
-   `0 to destroy`, and shows no change to the cloud itself. If `anyscale_cloud_id` wasn't set before, the label and
-   description changes from [Finish the setup](#finish-the-setup) are expected. Then repeat this step.
+   If it says `No changes` instead, stop, and check the token and the Terraform state. It doesn't mean that the cloud is
+   gone. With a wrong token, that run has also removed the cloud from the Terraform state, so the right token alone
+   doesn't fix it. Switch to the right token, make sure `anyscale_cloud_id` is set, and run `terraform plan`. Apply only
+   if it says `1 to import` and `0 to destroy`, and shows no change to the cloud itself. If `anyscale_cloud_id` wasn't
+   set before, the label and description changes from [Finish the setup](#finish-the-setup) are expected. Then repeat
+   this step.
 3. Confirm in the Anyscale console, signed in to the organization that owns the cloud, that the cloud is gone.
    Terraform's own success isn't proof, because a deletion request that times out and is then refused access counts as
    deleted. If the cloud is still there, stop, and keep the Google Cloud resources: Anyscale needs them to delete it.
