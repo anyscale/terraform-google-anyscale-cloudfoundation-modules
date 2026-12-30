@@ -10,7 +10,7 @@ Terraform modules that build the Google Cloud resources an Anyscale Cloud runs o
 - `test/`: end-to-end configurations and a Python script that registers a real Anyscale Cloud.
 - `.crystl/heroes/`: agent role definitions.
 - `.crystl/scripts/court-up.sh`: starts, restarts, or stops the Crystl Court defined in `.crystl/court.json`.
-- `.crystl/scripts/watch-hand.sh`: prints status changes of the court's hand and the workers it leads, and their reports to it, and through `watch-github.sh` this repository's pull requests, CI results, and release tags. Read-only.
+- `.crystl/scripts/court-watch.py`: the court's read-only watch. One line per thing that needs the maintainer, and nothing else: every agent shard of this gem but the crown, their questions, failed turns, approval and question cards, blocked shards, lost agents and `crystl notify` reports from the hand's workers, this repository's pull requests, CI results, watched workflows and release tags, and its own failures. It remembers what it reported in `.crystl/` (gitignored). Its settings are `.crystl/scripts/court-watch.json`. The same script runs in the AWS module's and the provider's repositories, so nothing in it may name a repository, gem, shard or workflow; this repository's names go in the JSON. `.crystl/scripts/tests/` holds its tests.
 
 ## Always follow
 
@@ -49,6 +49,8 @@ pre-commit run --files <changed files>                # needs tflint, terraform-
 ```
 
 CI also runs Trivy (misconfigurations and secrets) and Checkov on the whole repository, and a new finding fails the job. Their versions are pinned in `.github/workflows/main.yml`.
+
+The court watch is Python, not HCL. Run its tests with `.crystl/scripts/tests/run.sh` (or `/usr/bin/python3 -m unittest discover -s .crystl/scripts/tests`) whenever you change it; they need no network and no Crystl, and take seconds.
 
 <!-- crystl-cli:begin v2.338.0 -->
 ## Crystl CLI (agent-callable)
