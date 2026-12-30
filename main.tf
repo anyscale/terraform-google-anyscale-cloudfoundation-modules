@@ -381,6 +381,7 @@ module "google_anyscale_loggingsink" {
   source              = "./modules/google-anyscale-loggingsink"
   module_enabled      = local.execute_loggingsink_submodule
   anyscale_project_id = coalesce(var.existing_project_id, module.google_anyscale_project.project_id)
+  sink_filter         = var.anyscale_loggingsink_filter
   depends_on = [
     module.google_anyscale_cloudapis
   ]
