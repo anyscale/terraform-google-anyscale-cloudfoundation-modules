@@ -57,9 +57,9 @@ variable "sink_filter" {
     The default is Google's built-in filter for this sink. It keeps Admin Activity, System Event, and Access Transparency audit logs out of `_Default`; Google already stores them in the `_Required` bucket, and a second copy in `_Default` can raise costs. Other audit logs, such as Data Access, still go to `_Default`.
 
     - A custom filter replaces the default. Include the default's text to keep those audit logs out.
-    - A filter set outside Terraform is overwritten on the next apply unless you put it in this variable.
+    - Applying replaces whatever filter the sink has now, so some log entries can start arriving and others can stop. That filter can differ from the default even if nobody edited it, for example in an older project or where the organization or folder sets its own. To keep it, put it in this variable before you apply. The first plan shows only a new sink, not the filter it replaces.
     - `null` uses the default.
-    - `""` removes the filter, so everything the exclusion filter doesn't match is routed. On a new install this takes two applies: the Google provider leaves the built-in filter in place on the first one, and the next plan shows its removal.
+    - `""` removes the filter, so everything the exclusion filter doesn't match is routed. The first apply on a new install leaves the sink's current filter in place, built-in or custom. If there is one, the next plan shows its removal and a second apply removes it.
 
     ex:
     ```
