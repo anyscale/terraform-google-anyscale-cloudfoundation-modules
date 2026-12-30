@@ -40,19 +40,19 @@ These modules are designed with best practices in mind, ensuring a secure, effic
 If you choose to disable a module, creating and managing that resource shifts to you. This flexibility is ideal if you have existing network setups (e.g., VPCs) or need tailored configurations for Buckets, IAM, Filestore, or other services. The Anyscale GCP Terraform Modules are particularly useful for integrating Anyscale components with pre-existing infrastructure, ensuring a smooth blend between what you already have and need.
 
 ## Examples
-The examples folder has several common use cases that have been tested. These include:
+The examples folder has complete configurations for common use cases. All but `anyscale-v2` register the Anyscale Cloud with the [Anyscale provider](https://registry.terraform.io/providers/anyscale/anyscale/latest), so one `terraform apply` creates the Google Cloud resources and the cloud.
 
 * Anyscale v2
-  * [anyscale-v2-commonname](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-commonname): Build everything, use a common name for all resources
+  * [anyscale-v2-commonname](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-commonname): Build everything, use a common name for all resources. The [getting started guide](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/blob/main/getting-started.md) follows this one
   * [anyscale-v2-privatenetwork](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-privatenetwork): Build everything but with a private network - includes Memorystore resources
   * [anyscale-v2-existingproject](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-existingproject): Build everything except the project
   * [anyscale-v2-kitchensink](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-kitchensink): Build everything with as many parameters as possible
-  * [anyscale-v2-vpc-shared](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-vpc-shared): Build evertything but use an existing VPC shared from a different Anyscale Project
-  * [anyscale-v2-existingidentityfederation](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-existingidentityfederation): Use an existing Workload Identity Federation Ressource and Project.
+  * [anyscale-v2-vpc-existing](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-vpc-existing): Use an existing project and VPC, as a private cloud
+  * [anyscale-v2-vpc-shared](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-vpc-shared): Use an existing project and a VPC shared from a different Google Cloud project
+  * [anyscale-v2-existingidentityfederation](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-existingidentityfederation): Use an existing project and Workload Identity Federation provider
   * [anyscale-v2-no_filestore](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-no_filestore): Build everything except for the Filestore service, use a common name for all resources
+  * [anyscale-v2](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2): Build everything with the fewest parameters, and register the cloud with the Anyscale CLI
 
-
-These examples will include an output that can be run with the Anyscale CLI to build an Anyscale Cloud with the Google resources.
 Additional examples can be requested via an [issues] ticket.
 
 ## Usage
@@ -78,41 +78,92 @@ module "google_anyscale_v2" {
 }
 ```
 
+### Register the cloud with the Anyscale provider (recommended)
+
+The module builds the Google Cloud resources. To register them as an Anyscale Cloud in the same `terraform apply`, add the [Anyscale provider](https://registry.terraform.io/providers/anyscale/anyscale/latest) to the configuration:
+
+```hcl
+terraform {
+  required_providers {
+    anyscale = {
+      source  = "anyscale/anyscale"
+      version = ">= 0.52.0"
+    }
+  }
+}
+
+# Reads the API token from ANYSCALE_CLI_TOKEN, or from the file that `anyscale login` writes.
+provider "anyscale" {}
+
+resource "anyscale_cloud" "this" {
+  name             = "my-anyscale-cloud"
+  cloud_provider   = "GCP"
+  compute_stack    = "VM"
+  region           = "us-central1" # the region your Google provider uses
+  is_private_cloud = false
+
+  gcp_config {
+    project_id                         = module.google_anyscale_v2.project_id
+    provider_name                      = module.google_anyscale_v2.iam_workload_identity_provider_name
+    vpc_name                           = module.google_anyscale_v2.vpc_name
+    subnet_names                       = [module.google_anyscale_v2.public_subnet_name]
+    firewall_policy_names              = [module.google_anyscale_v2.vpc_firewall_policy_name]
+    controlplane_service_account_email = module.google_anyscale_v2.iam_anyscale_access_service_acct_email
+    dataplane_service_account_email    = module.google_anyscale_v2.iam_anyscale_cluster_node_service_acct_email
+  }
+
+  object_storage {
+    bucket_name = module.google_anyscale_v2.cloudstorage_bucket_url
+  }
+
+  file_storage {
+    file_storage_id = module.google_anyscale_v2.filestore_id
+    mount_path      = module.google_anyscale_v2.filestore_fileshare_name
+    mount_targets   = [{ address = module.google_anyscale_v2.filestore_ip_addresses[0] }]
+  }
+
+  # On destroy, Anyscale uses the module's resources to remove load balancers, so they must outlive the cloud.
+  depends_on = [module.google_anyscale_v2]
+}
+```
+
+The token must belong to the organization in `anyscale_organization_id`. `terraform destroy` deletes the cloud, then the Google Cloud resources.
+
+For the complete version, see [anyscale-v2-commonname](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-commonname). It takes the organization ID from the token, adds the proxy-only subnet that Anyscale Services uses, and labels the resources with the cloud ID. Its README also covers importing a cloud that you registered with the CLI.
+
 ### Cloud Registration Command
 
-Each example includes an example `anyscale cloud register` command for creating the Cloud.
+If you don't use the Anyscale provider, register the cloud with the Anyscale CLI. Skip this if Terraform registers your cloud. The [anyscale-v2](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2) example prints the command with your values in its `registration_command` output.
 
-Example Anyscale Cloud registration command for GCP:
+Example Anyscale Cloud registration command for GCP. The last two flags are only for clouds with Memorystore and for private clouds:
 ```bash
 anyscale cloud register --provider gcp \
---name gce-anyscale-tf-test-1 \
+--name my-anyscale-cloud \
 --vpc-name anyscale-tf-test-1 \
 --subnet-names anyscale-tf-test-1-subnet-uscentral1 \
---filestore-instance-id anyscale-tf-test-1  \
---filestore-location us-central1-a \
---anyscale-service-account-email anyscale-tf-test-1-crossacc@gcp-register-cloud-1.iam.gserviceaccount.com \
---instance-service-account-email anyscale-tf-test-1-cluster@gcp-register-cloud-1.iam.gserviceaccount.com \
---firewall-policy-names anyscale-tf-test-1-fw  \
+--filestore-instance-id anyscale-tf-test-1 \
+--filestore-location us-central1-b \
+--anyscale-service-account-email anyscale-access@my-project.iam.gserviceaccount.com \
+--instance-service-account-email anyscale-cluster@my-project.iam.gserviceaccount.com \
+--firewall-policy-names anyscale-tf-test-1-fw \
 --cloud-storage-bucket-name anyscale-tf-test-1 \
 --region us-central1 \
---project-id gcp-register-cloud-dogfood-1 \
---provider-name projects/123456789012/locations/global/workloadIdentityPools/anyscale-tf-test-1/providers/private-cloud
---memorystore-instance-name anyscale-memorystore
+--project-id my-project \
+--provider-name projects/123456789012/locations/global/workloadIdentityPools/anyscale-tf-test-1/providers/private-cloud \
+--memorystore-instance-name projects/my-project/locations/us-central1/instances/anyscale-memorystore \
 --private-network
 ```
 
 ### Cloud Resource Creation Command
 
-All example modules now include an `anyscale_cloud_resource_yaml` output that generates a YAML configuration file compatible with the `anyscale cloud resource create` command to enable multi-resource Clouds.
-
-Once a Cloud is initialized using `anyscale cloud register`, additional resources can be added using the following command:
+A cloud can have more than one set of resources. With the Anyscale provider, add them with [`anyscale_cloud_resource`](https://registry.terraform.io/providers/anyscale/anyscale/latest/docs/resources/cloud_resource). With the CLI, use the `anyscale_cloud_resource_yaml` output of the `anyscale-v2` example that built the additional resources:
 
 ```bash
 # Save the YAML output to a file
 terraform output -raw anyscale_cloud_resource_yaml > cloud-resource.yaml
 
-# Create the cloud resource using the YAML file
-anyscale cloud resource create --resources-file cloud-resource.yaml
+# Add the resources to an existing cloud
+anyscale cloud resource create --cloud my-anyscale-cloud --file cloud-resource.yaml
 ```
 
 Example Anyscale Cloud resource YAML for GCP:
