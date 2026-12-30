@@ -17,6 +17,14 @@ This example creates only the Google Cloud resources. You register the Anyscale 
 `registration_command` output has the command. Terraform doesn't know about that cloud, so delete it with the CLI, back up
 and empty the bucket, and then run `terraform destroy`.
 
+The registration command first checks your project. If you answer `N` to one of its questions, it doesn't register the
+cloud:
+
+- It offers to enable the Infrastructure Manager API (`config.googleapis.com`) if that is off. If you answer `y`, that
+  changes your project outside Terraform.
+- It asks whether the access service account's permissions are enough. Answer `y`: the module gives it a custom role
+  instead of Editor or Owner.
+
 Every other example here registers the cloud with the
 [Anyscale provider](https://registry.terraform.io/providers/anyscale/anyscale/latest), so one apply creates the Google
 Cloud resources and the cloud. Start with [`anyscale-v2-commonname`](../anyscale-v2-commonname/), or choose the one that
