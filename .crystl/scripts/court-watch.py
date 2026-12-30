@@ -48,11 +48,13 @@ the watch was off are not recovered: after every restart the crown reads
 
 A workflow's runs are read back to the last one known; every tenth read, about
 15 minutes apart, and the first go RUNS_BOUND runs back, for one that finished
-late or was re-run. Not seen: a re-run of a run older than those, an attempt
-replaced by the next between two reads, a run held by a deployment
-environment's rules, and a comment on a pull request closed before the next read.
+late or was re-run, and look up by its ID each run read before it finished that
+is older still. Not seen: a re-run of any other run that old, an attempt
+replaced by the next between two reads, a run held by a deployment environment's
+rules, and a comment on a pull request closed before the next read.
 
-Settings are court-watch.json beside this file; the state and lock files are in
+Settings are court-watch.json beside this file; a workflow file listed twice
+prints a run that fits both entries twice. The state and lock files are in
 the checkout's .crystl/. Python 3.9, standard library only.
 """
 import argparse
@@ -92,6 +94,7 @@ SILENT_CHANGES = 3        # shard changes needed to call a silent stream stuck
 RUNS_FIRST, RUNS_BOUND = 10, 100   # workflow runs read now, and at most
 DEEP_EVERY = 10           # every so many reads, the first included, go that far back
 SEEN_RUNS = 200           # run attempts remembered per workflow
+LOOKUPS = 10              # runs looked up by ID, per workflow and deep read
 TALK_OVERLAP = 300        # seconds of comments remembered, for one that shows late
 TAG_RE = re.compile(r"^v\d+\.\d+\.\d+$")
 FAILED_TURNS = ("errored", "failed", "error")
@@ -244,8 +247,8 @@ class Runner:
             self.live.add(proc)
             return proc
 
-    def run(self, argv, timeout):
-        """The command's stdout, or None if it failed in any way."""
+    def run(self, argv, timeout, failed=False):
+        """The command's stdout, or None if it failed; `failed` wants it even then."""
         proc = self.start(argv)
         if proc is None:
             return None
@@ -255,7 +258,7 @@ class Runner:
             return None
         finally:
             self.stop(proc)
-        return out.decode("utf-8", "replace") if proc.returncode == 0 else None
+        return out.decode("utf-8", "replace") if failed or proc.returncode == 0 else None
 
     def stop(self, proc):
         """Stop one child this runner started, and reap it."""
@@ -644,11 +647,19 @@ def setting(entry):
         + (" for " + entry["event"] if entry.get("event") else "")
 
 
-def fetch_runs(runner, entry, limit):
-    """The newest runs, oldest first, or None. Only a finished one is `known`.
+def run_of(serial, attempt, conclusion, branch):
+    """One run. Only a finished one is `known`.
 
     A run held for approval counts as completed on GitHub, but not here.
     """
+    return {"id": "%s.%s" % (serial, attempt or 1), "serial": int(serial),
+            "attempt": int(attempt or 1), "branch": clean(branch, NAME_CAP) or "?",
+            "known": conclusion not in (None, "", "action_required"),
+            "result": check_result({"conclusion": conclusion})}
+
+
+def fetch_runs(runner, entry, limit):
+    """The newest runs, oldest first, or None."""
     argv = ["gh", "run", "list", "--workflow", entry["file"], "--limit", str(limit),
             "--json", "databaseId,attempt,conclusion,headBranch,workflowName"]
     for key in ("branch", "event"):
@@ -657,15 +668,26 @@ def fetch_runs(runner, entry, limit):
     doc = jload(runner.run(argv, GH_TIMEOUT))
     if not isinstance(doc, list):
         return None
-    runs = [{"id": "%s.%s" % (run["databaseId"], run.get("attempt") or 1),
-             "serial": int(run["databaseId"]),
-             "attempt": int(run.get("attempt") or 1),
-             "branch": clean(run.get("headBranch"), NAME_CAP) or "?",
-             "known": run.get("conclusion") not in (None, "", "action_required"),
-             "result": check_result(run)} for run in doc
-            if isinstance(run, dict)]
-    runs.sort(key=lambda run: (run["serial"], run["attempt"]))
-    return runs
+    runs = [run_of(run["databaseId"], run.get("attempt"), run.get("conclusion"),
+                   run.get("headBranch")) for run in doc if isinstance(run, dict)]
+    return sorted(runs, key=lambda run: (run["serial"], run["attempt"]))
+
+
+def look_up(runner, serials):
+    """(the runs with these IDs, the IDs GitHub no longer has).
+
+    One that can't be read is in neither, so it is looked up again.
+    """
+    runs, gone = [], []
+    for serial in serials:
+        doc = jload(runner.run(["gh", "api", "repos/{owner}/{repo}/actions/runs/" + serial],
+                               GH_TIMEOUT, failed=True))
+        if str(dig(doc, "id")) == serial:
+            runs.append(run_of(serial, doc.get("run_attempt"), doc.get("conclusion"),
+                               doc.get("head_branch")))
+        elif dig(doc, "status") == "404":
+            gone.append(serial)
+    return runs, gone
 
 
 def fetch_held(runner):
@@ -701,7 +723,8 @@ def workflow_snapshot(runner, config, old, deep=False):
 
     A run's identity includes its attempt, so a failure that passes on a re-run
     clears. A workflow's first read and a deep one take RUNS_BOUND runs; the
-    others read back until a run already remembered is reached.
+    others read back until a run already remembered is reached. A deep one also
+    looks up the awaited runs that are neither held nor among those.
     """
     out, bad = {}, []
     held = fetch_held(runner) if config["workflows"] else []
@@ -725,8 +748,12 @@ def workflow_snapshot(runner, config, old, deep=False):
             if key in old:
                 out[key] = dict(was)
             continue
-        out[key] = {"runs": runs, "bounded": bounded,
-                    "held": None if held is None else held_for(entry, held)}
+        waiting = None if held is None else held_for(entry, held)
+        read = {str(run["serial"]) for run in runs} | set(waiting or ())
+        older, gone = look_up(runner, [
+            serial for serial in was.get("awaited") or () if deep and serial not in read
+        ][:LOOKUPS])
+        out[key] = {"runs": older + runs, "bounded": bounded, "held": waiting, "gone": gone}
     return out, bad + (["workflows waiting for approval"] if held is None else [])
 
 
@@ -982,8 +1009,8 @@ class Watch:
         returns. Whether the workflow is failing follows its newest run that
         passed or failed, and only that run can say it is passing again.
 
-        A run held for approval has no result yet, so it is awaited: its first
-        result is news whatever its age.
+        A run read before it finished, or held for approval, is awaited: its
+        first result is news whatever its age.
         """
         was, lines = self.sources.get("workflows") or {}, []
         for entry in sorted(self.config["workflows"], key=setting):
@@ -1000,8 +1027,10 @@ class Watch:
                       for run in sorted(set(held_was) - set(held), key=int)]
             lines += ["%s: %s (%s)" % (name, WAITING, held[run])
                       for run in sorted(set(held) - set(held_was), key=int)]
-            runs = list({run["id"]: run for run in page if run["known"]}.values())
-            awaited = set(before.get("awaited") or ()) | (set(held) - set(held_was))
+            runs = sorted({run["id"]: run for run in page if run["known"]}.values(),
+                          key=lambda run: (run["serial"], run["attempt"]))
+            awaited = set(before.get("awaited") or ()) | (set(held) - set(held_was)) \
+                | {str(run["serial"]) for run in page if not run["known"]}
             if not (before or page or held):
                 lines.append("%s: no runs found" % clean(key, CHECK_CAP))
             if payload.get("bounded"):
@@ -1031,7 +1060,7 @@ class Watch:
                         lines.append("%s: passing again" % name)
                     mark, failing = newest["id"], newest["result"] == "fail"
             kept = [run for run in runs if run["serial"] >= floor]
-            awaited -= {str(run["serial"]) for run in runs}
+            awaited -= {str(run["serial"]) for run in runs} | set(payload.get("gone") or ())
             now[key] = {"seen": newest_seen(seen, kept), "failing": failing,
                         "mark": mark, "held": held,
                         "awaited": sorted(awaited, key=int)[-SEEN_RUNS:]}

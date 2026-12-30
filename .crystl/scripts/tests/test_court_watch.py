@@ -182,9 +182,9 @@ class Gh:
     def __init__(self, pages=(), runs=None, states=None):
         self.pages, self.runs = list(pages), dict(runs or {})
         self.states, self.calls = dict(states or {}), []
-        self.held, self.files = [], ["main.yml"]
+        self.held, self.files, self.by_id = [], ["main.yml"], {}
 
-    def run(self, argv, timeout):
+    def run(self, argv, timeout, failed=False):
         self.calls.append(list(argv))
         if argv[0] == "gh" and argv[1:3] == ["pr", "view"]:
             state = self.states.get(argv[3])
@@ -192,6 +192,9 @@ class Gh:
         if argv[:3] == ["gh", "workflow", "list"]:
             return self.files if self.files is None else json.dumps(
                 [{"path": ".github/workflows/" + file} for file in self.files])
+        if argv[1] == "api" and "/actions/runs/" in argv[2]:
+            assert failed, "a run that is gone is told by the body of a failure"
+            return self.by_id.get(int(argv[2].rsplit("/", 1)[1]))
         if argv[1] == "api" and "status=action_required" in argv[2]:
             return None if self.held is None else json.dumps(
                 [{"workflow_runs": self.held}])
@@ -207,6 +210,15 @@ class Gh:
     def limits(self):
         return [int(call[call.index("--limit") + 1]) for call in self.calls
                 if call[1:3] == ["run", "list"]]
+
+
+GONE = json.dumps({"message": "Not Found", "status": "404"})
+
+
+def found(serial, conclusion, attempt=2, branch="fork-1"):
+    """One run looked up by its ID."""
+    return json.dumps({"id": serial, "run_attempt": attempt, "conclusion": conclusion,
+                       "head_branch": branch, "status": "completed"})
 
 
 class Rig:
@@ -1451,18 +1463,6 @@ class HeldRunTests(unittest.TestCase):
                                               conclusion="failure"), gh_run(1)),
                              ["main.yml: failed (fork-1)"])
 
-    def test_an_old_held_run_shows_at_the_start_and_reports_its_result(self):
-        recent = [gh_run(serial) for serial in range(200, 100, -1)]
-        self.assertEqual(self.page(*recent, held=[held_run(50)]),
-                         ["main.yml: waiting for approval (fork-1)"])
-        self.assertEqual(self.page(*recent, gh_run(60, conclusion="failure"),
-                                   held=[held_run(50)]), [])    # older history
-        failed = gh_run(50, attempt=2, branch="fork-1", conclusion="failure")
-        self.assertEqual(self.page(*recent, failed),
-                         ["main.yml: no longer waiting for approval (fork-1)",
-                          "main.yml: failed (fork-1)"])
-        self.assertEqual(self.page(*recent, failed), [])
-
     def test_a_held_run_outlasts_the_remembered_history(self):
         self.page(gh_run(50), held=[held_run(40)])
         for start in range(100, 100 + 2 * cw.SEEN_RUNS, 100):
@@ -1484,6 +1484,80 @@ class HeldRunTests(unittest.TestCase):
         self.assertIn("can't read the runs of workflows waiting for approval",
                       cw.fetch_workflows(self.rig.gh, CONFIG, {})[1])
         self.assertEqual(self.page(gh_run(1), held=[held_run(2)]), [])
+
+
+class AwaitedRunTests(unittest.TestCase):
+    """Runs read before they finished, that finish behind the remembered ones."""
+
+    def setUp(self):
+        self.rig = Rig(config=CONFIG)
+
+    def page(self, *runs, held=(), deep=True):
+        return self.rig.workflows({"main.yml": lambda limit: list(runs)[:limit]},
+                                  held=held, deep=deep)
+
+    def awaited(self):
+        return self.rig.state["sources"]["workflows"]["main.yml"]["awaited"]
+
+    def behind(self):
+        """A run held at the first read, then approved behind a hundred newer ones."""
+        self.newer = [gh_run(serial) for serial in range(150, 50, -1)]
+        self.assertEqual(self.page(*self.newer, held=[held_run(50)]),
+                         ["main.yml: waiting for approval (fork-1)"])
+        self.rig = self.rig.restored()
+        self.rig.gh.by_id[50] = found(50, None)        # approved, and running
+        self.assertEqual(self.page(*self.newer),
+                         ["main.yml: no longer waiting for approval (fork-1)"])
+        self.assertEqual(self.awaited(), ["50"])
+
+    def lookups(self):
+        return [call[2] for call in self.rig.gh.calls if "/actions/runs/" in call[2]]
+
+    def test_a_run_unfinished_at_the_first_read_fails_later(self):
+        self.page(gh_run(2), gh_run(1, conclusion=""))
+        self.rig = self.rig.restored()
+        failed = gh_run(1, conclusion="failure")
+        self.assertEqual(self.page(gh_run(2), failed), ["main.yml: failed (main)"])
+        self.assertEqual(self.page(gh_run(2), failed), [])
+        state = self.rig.state["sources"]["workflows"]["main.yml"]
+        self.assertEqual((state["mark"], state["failing"]), ("2.1", False))
+
+    def test_an_approved_run_behind_the_page_is_looked_up(self):
+        self.behind()
+        self.rig.gh.by_id[50] = found(50, "failure")
+        self.assertEqual(self.page(*self.newer, deep=False), [])
+        self.assertEqual(self.page(*self.newer), ["main.yml: failed (fork-1)"])
+        self.assertEqual((self.page(*self.newer), self.awaited()), ([], []))
+
+    def test_a_cancelled_or_deleted_run_is_no_longer_awaited(self):
+        for answer in (found(50, "cancelled"), GONE):
+            self.setUp()
+            self.behind()
+            self.rig.gh.by_id[50] = answer
+            self.assertEqual((self.page(*self.newer), self.awaited()), ([], []))
+
+    def test_a_lookup_that_fails_is_tried_again(self):
+        self.behind()
+        for answer in (None, "", '{"message": "Server Error", "status": "502"}'):
+            self.rig.gh.by_id[50] = answer
+            self.assertEqual((self.page(*self.newer), self.awaited()), ([], ["50"]))
+        self.rig.gh.by_id[50] = found(50, "failure")
+        self.assertEqual(self.page(*self.newer), ["main.yml: failed (fork-1)"])
+
+    def test_only_missing_runs_are_looked_up_and_only_so_many(self):
+        newer = [gh_run(serial) for serial in range(150, 50, -1)]
+        held = [held_run(serial) for serial in range(1, 31)]
+        self.page(*newer, held=held)
+        self.page(*newer, held=held)
+        self.assertEqual(self.lookups(), [])            # still held: nothing to ask
+        self.page(gh_run(151, conclusion=""), *newer)
+        self.assertEqual(len(self.lookups()), cw.LOOKUPS)
+
+    def test_older_history_is_not_news(self):
+        newer = [gh_run(serial) for serial in range(150, 51, -1)]
+        self.page(*newer, held=[held_run(20)])
+        self.assertEqual(self.page(*newer, gh_run(30, conclusion="failure"),
+                                   held=[held_run(20)]), [])
 
 
 class HeldPullTests(unittest.TestCase):
@@ -2024,6 +2098,12 @@ class RunnerTests(unittest.TestCase):
         runner = cw.Runner(os.getcwd())
         self.assertIsNone(runner.run([sys.executable, "-c", "raise SystemExit(3)"],
                                      cw.COMMAND_TIMEOUT))
+
+    def test_a_failed_command_gives_its_stdout_when_asked(self):
+        argv = [sys.executable, "-c", "print('why'); raise SystemExit(1)"]
+        runner = cw.Runner(os.getcwd())
+        self.assertIsNone(runner.run(argv, cw.COMMAND_TIMEOUT))
+        self.assertEqual(runner.run(argv, cw.COMMAND_TIMEOUT, failed=True), "why\n")
 
     def test_stdout_comes_back(self):
         runner = cw.Runner(os.getcwd())
