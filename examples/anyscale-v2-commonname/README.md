@@ -59,18 +59,18 @@ descriptions of the two service accounts.
 ## If you already registered this cloud with the CLI
 
 Terraform can import the cloud instead of creating one. Import only a cloud that has these Google Cloud resources as its
-primary resource, not one that added them later with `anyscale cloud resource create`. **If the live cloud's fixed
-settings differ from this configuration, applying deletes the live cloud and creates a new one, so apply only when the
-plan says `1 to import` and `0 to destroy`.** The fixed settings are the cloud provider (Google Cloud), the compute
-stack (virtual machines), the region, the project, the workload identity provider, the VPC, the Shared VPC host project
-(none here), the Memorystore instance (none here), the access service account, and whether the cloud is private (this
-one is public).
+primary resource, not one that added them later with `anyscale cloud resource create`. **If the live cloud differs from
+this configuration, applying can delete it and create a new one, so apply only when the plan says `1 to import` and
+`0 to destroy`.** For more about importing, see
+[Importing an existing cloud](https://registry.terraform.io/providers/anyscale/anyscale/latest/docs/guides/cloud-resources#importing-an-existing-cloud)
+in the provider's guide.
 
-1. Start from the Terraform state that manages these resources. In `terraform.tfvars`, remove `anyscale_org_id`, and set
-   `anyscale_cloud_name` and `anyscale_cloud_id` to the name and ID that `anyscale cloud list` shows.
+1. Start from the Terraform state that manages these resources: use the same backend, or copy `terraform.tfstate` and
+   `terraform.tfvars` into this folder. In `terraform.tfvars`, remove `anyscale_org_id`, and set `anyscale_cloud_name`
+   and `anyscale_cloud_id` to the name and ID that `anyscale cloud list` shows.
 2. Applying turns off automatic user access, lineage tracking and aggregated logs. To keep one, add
    `auto_add_user = true`, `lineage_tracking_enabled = true` or `aggregated_logs_enabled = true` to the `anyscale_cloud`
-   resource in `cloud.tf`.
+   resource in `cloud.tf`. Organizations that use role bindings can refuse `auto_add_user = true`.
 3. Run `terraform init -upgrade` and `terraform plan`. New labels and descriptions are expected. If the plan changes
    another setting of the cloud that you want to keep, set it in `cloud.tf` and plan again.
 4. When the plan says `1 to import` and `0 to destroy`, run `terraform apply`. Keep `anyscale_cloud_id` set.
@@ -91,21 +91,9 @@ it also applies to a cloud that you imported.
    terraform destroy
    ```
 
-   If new files stop the destroy, run both commands again.
+   If new files stop the destroy, run both commands again. If the cloud has run a service, removing its load balancer can
+   take longer than the 30 minutes that the provider waits. In that case, run `terraform destroy` again.
 3. Remove `anyscale_cloud_id` from `terraform.tfvars` before you use this configuration again.
-
-## Troubleshooting
-
-- **`anyscale cloud verify` reports the cloud as `FAILED`.** This can happen when the Infrastructure Manager API
-  (`config.googleapis.com`) is off. Our test job ran without it. If you answer `y` when the command offers to enable the
-  API, that changes your project outside Terraform. The command also asks whether the access service account's
-  permissions are enough. Answer `y`: the module gives it a custom role instead of Editor or Owner.
-- **The plan can't find the cloud's ID or name.** Check `anyscale_cloud_id`, `anyscale_cloud_name` and the token. Remove
-  `anyscale_cloud_id` only if the cloud is really gone.
-- **The identity pool was deleted before the cloud**, so Anyscale can't sign in to delete the cloud. For 30 days, Google
-  Cloud can restore the pool and its provider with
-  [`undelete`](https://cloud.google.com/iam/docs/manage-workload-identity-pools-providers#undelete-pool). If Terraform
-  deleted them, import them into the state again. Then run `terraform apply` before you delete the cloud.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
