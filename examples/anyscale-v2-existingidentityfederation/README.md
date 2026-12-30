@@ -122,7 +122,7 @@ until the cloud is deleted, because Anyscale signs in through it.
 | ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0 |
 | <a name="requirement_anyscale"></a> [anyscale](#requirement\_anyscale) | >= 0.52.0 |
-| <a name="requirement_google"></a> [google](#requirement\_google) | ~> 5.43 |
+| <a name="requirement_google"></a> [google](#requirement\_google) | >= 5.43, < 7.0 |
 
 ## Providers
 
