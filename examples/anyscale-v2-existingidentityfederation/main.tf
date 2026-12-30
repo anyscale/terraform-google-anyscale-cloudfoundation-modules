@@ -1,5 +1,6 @@
 # ---------------------------------------------------------------------------------------------------------------------
-# Create core Anyscale v2 Stack resources in Google Cloud within an existing project
+# Create core Anyscale v2 Stack resources in Google Cloud within an existing project,
+# and register them as an Anyscale Cloud
 #   Creates a v2 stack including
 #     - Enabling Cloud APIs on the Project
 #     - Cloud Storage Bucket
@@ -7,7 +8,11 @@
 #     - VPC with public subnets
 #     - VPC Firewall
 #     - FileStore (Standard)
+#     - The Anyscale Cloud that uses them (see cloud.tf)
 #   This does NOT create a project.
+#
+#   After the first apply, set anyscale_cloud_id to the anyscale_cloud_id output and apply
+#   again: it labels the resources with the cloud ID and checks that ID on every plan.
 # ---------------------------------------------------------------------------------------------------------------------
 locals {
   full_labels = merge(tomap({
@@ -25,7 +30,7 @@ module "google_anyscale_v2_existingidentityfederation" {
 
   anyscale_deploy_env      = var.anyscale_deploy_env
   anyscale_cloud_id        = var.anyscale_cloud_id
-  anyscale_organization_id = var.anyscale_org_id
+  anyscale_organization_id = data.anyscale_organization.current.id
 
   common_prefix   = "anyscale-tf-"
   use_common_name = true
