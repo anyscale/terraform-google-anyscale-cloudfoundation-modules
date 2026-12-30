@@ -11,6 +11,7 @@ resource "google_logging_project_sink" "default" {
 
   name        = "_Default"
   destination = local.sink_destination
+  filter      = var.sink_filter
 
   exclusions {
     name        = "anyscale"
