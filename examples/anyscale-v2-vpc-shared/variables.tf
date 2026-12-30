@@ -152,3 +152,19 @@ variable "enable_anyscale_vpc_firewall" {
   type        = bool
   default     = true
 }
+
+variable "existing_firewall_policy_name" {
+  description = <<-EOT
+    (Optional) The name of an existing firewall policy in the Shared VPC project.
+
+    Used only in the outputs, and only when `enable_anyscale_vpc_firewall` is `false`. The policy must be associated with the VPC.
+    If the firewall is turned off and this is `null`, the outputs leave out the firewall policy. `anyscale cloud register` needs one, so add it before you run the command.
+
+    ex:
+    ```
+    existing_firewall_policy_name = "anyscale-firewall-policy"
+    ```
+  EOT
+  type        = string
+  default     = null
+}

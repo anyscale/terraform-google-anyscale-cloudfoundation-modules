@@ -6,8 +6,8 @@ output "registration_command" {
     --project-id ${var.existing_project_id} \
     --vpc-name ${var.existing_vpc_name} \
     --subnet-names ${var.existing_vpc_subnet_name} \
-    --region ${var.anyscale_google_region} \
-    --firewall-policy-names ${module.google_anyscale_v2_vpc_shared.vpc_firewall_policy_name} \
+    --region ${var.anyscale_google_region} \%{if local.firewall_policy_name != null}
+    --firewall-policy-names ${local.firewall_policy_name} \%{endif}
     --cloud-storage-bucket-name ${module.google_anyscale_v2_vpc_shared.cloudstorage_bucket_name} \
     --filestore-instance-id ${module.google_anyscale_v2_vpc_shared.filestore_name} \
     --filestore-location ${module.google_anyscale_v2_vpc_shared.filestore_location} \
@@ -39,8 +39,10 @@ gcp_config:
   vpc_name: ${var.existing_vpc_name}
   subnet_names:
     - ${var.existing_vpc_subnet_name}
+%{if local.firewall_policy_name != null~}
   firewall_policy_names:
-    - ${module.google_anyscale_v2_vpc_shared.vpc_firewall_policy_name}
+    - ${local.firewall_policy_name}
+%{endif~}
   anyscale_service_account_email: ${module.google_anyscale_v2_vpc_shared.iam_anyscale_access_service_acct_email}
   cluster_service_account_email: ${module.google_anyscale_v2_vpc_shared.iam_anyscale_cluster_node_service_acct_email}
   provider_name: ${module.google_anyscale_v2_vpc_shared.iam_workload_identity_provider_name}
