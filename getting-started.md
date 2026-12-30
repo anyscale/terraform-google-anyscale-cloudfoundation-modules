@@ -1,7 +1,7 @@
 # A Beginner's Guide to Using Terraform with Google Cloud Provider and Anyscale Google Cloudfoundation Module
 
 ## Introduction
-In this guide, we will walk through setting up and using Terraform with the Google Cloud Provider from your local laptop. We will be using the Anyscale Google Cloudfoundation module found in the Terraform Registry. We will create a basic example based on the anyscale-v2-commonname example, and register it as an Anyscale Cloud with the [Anyscale provider](https://registry.terraform.io/providers/anyscale/anyscale/latest) in the same apply.
+In this guide, we will walk through setting up and using Terraform with the Google Cloud Provider from your local laptop. We will create the resources in the anyscale-v2-commonname example, and register them as an Anyscale Cloud with the [Anyscale provider](https://registry.terraform.io/providers/anyscale/anyscale/latest) in the same apply.
 
 The anyscale-v2-commonname example builds the following:
 - Project
@@ -80,7 +80,7 @@ customer_ingress_cidr_ranges = "203.0.113.10/32"
 - `anyscale_google_zone` - This is the default zone of the Google provider. A STANDARD Filestore goes in the region's `-b` zone unless you set `anyscale_filestore_location` in the module block.
 - `billing_account_id` - This is the Google Billing Account ID.
 - `root_folder_number` - This is the number of the Google Cloud folder to create the project in.
-- `customer_ingress_cidr_ranges` - These are the CIDR ranges, separated by commas, that can reach your clusters over HTTPS and SSH.
+- `customer_ingress_cidr_ranges` - These are the CIDR ranges, separated by commas, that can reach your clusters over HTTPS and SSH. Replace `203.0.113.10/32` with your own public IP address followed by `/32`, or with your team's ranges.
 
 If you already registered these resources with the Anyscale CLI, import that cloud instead of creating one: see the [example's README](examples/anyscale-v2-commonname/README.md#if-you-already-registered-this-cloud-with-the-cli) and the [provider's guide](https://registry.terraform.io/providers/anyscale/anyscale/latest/docs/guides/cloud-resources#importing-an-existing-cloud).
 
@@ -128,14 +128,11 @@ terraform apply -var-file="terraform.tfvars"
    ```
    terraform apply -var-file="terraform.tfvars"
    ```
-   The apply must finish before the destroy. The project then stays in Google Cloud, unmanaged, and can still be billed. The cloud and the other resources are still deleted.
+   The apply must finish before the destroy. The project then stays in Google Cloud, unmanaged, and can still be billed. The cloud, VPC, bucket and Filestore instance are still deleted, and the project's APIs stay on.
 3. Empty the bucket, then destroy. `terraform state show anyscale_cloud.this` shows it as `bucket_name = "gs://<bucket>"`.
    ```
    gcloud storage rm "gs://<bucket>/**"
    terraform destroy -var-file="terraform.tfvars"
    ```
-   Type 'yes' when prompted to confirm the resource destruction.
+   Type 'yes' when prompted to confirm the resource destruction. If the cloud has run a service, removing its load balancer can take longer than the 30 minutes that the provider waits. In that case, run `terraform destroy` again.
 4. Remove `anyscale_cloud_id` from `terraform.tfvars` before you use this configuration again.
-
-## Conclusion
-In this guide, we have covered how to set up and use Terraform with the Google Cloud Provider from a local laptop. We used the Anyscale Google Cloudfoundation module to create resources based on the anyscale-v2-commonname example, and the Anyscale provider to register them as an Anyscale Cloud. Now you can create and manage your infrastructure on Google Cloud using Terraform and the Anyscale module.

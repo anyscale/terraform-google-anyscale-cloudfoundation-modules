@@ -92,6 +92,10 @@ terraform {
   }
 }
 
+provider "google" {
+  region = "us-central1"
+}
+
 # Reads the API token from ANYSCALE_CLI_TOKEN, or from the file that `anyscale login` writes.
 provider "anyscale" {}
 
@@ -99,7 +103,7 @@ resource "anyscale_cloud" "this" {
   name             = "my-anyscale-cloud"
   cloud_provider   = "GCP"
   compute_stack    = "VM"
-  region           = "us-central1" # the region your Google provider uses
+  region           = module.google_anyscale_v2.public_subnet_region
   is_private_cloud = false
 
   gcp_config {
@@ -133,7 +137,7 @@ For the complete version, see [anyscale-v2-commonname](https://github.com/anysca
 
 ### Cloud Registration Command
 
-If you don't use the Anyscale provider, register the cloud with the Anyscale CLI. Skip this if Terraform registers your cloud. The [anyscale-v2](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2) example prints the command with your values in its `registration_command` output.
+If you don't use the Anyscale provider, register the cloud with the Anyscale CLI. The [anyscale-v2](https://github.com/anyscale/terraform-google-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2) example prints the command with your values in its `registration_command` output.
 
 Example Anyscale Cloud registration command for GCP. The last two flags are only for clouds with Memorystore and for private clouds:
 ```bash
@@ -164,29 +168,6 @@ terraform output -raw anyscale_cloud_resource_yaml > cloud-resource.yaml
 
 # Add the resources to an existing cloud
 anyscale cloud resource create --cloud my-anyscale-cloud --file cloud-resource.yaml
-```
-
-Example Anyscale Cloud resource YAML for GCP:
-```yaml
-name: vm-gcp-us-central1
-provider: GCP
-compute_stack: VM
-region: us-central1
-networking_mode: PUBLIC
-object_storage:
-  bucket_name: gs://anyscale-bucket-name
-file_storage:
-  file_storage_id: projects/my-project/locations/us-central1-a/instances/anyscale-filestore
-gcp_config:
-  project_id: my-project-id
-  vpc_name: anyscale-vpc
-  subnet_names:
-    - anyscale-vpc-public
-  firewall_policy_names:
-    - anyscale-firewall-policy
-  anyscale_service_account_email: anyscale-access@my-project.iam.gserviceaccount.com
-  cluster_service_account_email: anyscale-cluster@my-project.iam.gserviceaccount.com
-  provider_name: projects/123456789012/locations/global/workloadIdentityPools/anyscale-pool/providers/anyscale-provider
 ```
 
 ## Reporting Issues
