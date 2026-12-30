@@ -184,8 +184,8 @@ while the cloud still exists.
    Go on only if the plan has the full line `anyscale_cloud.this will be destroyed`, with the `id` you expect below it.
    The address alone proves nothing: Terraform also prints `anyscale_cloud.this: Refreshing state...` for a cloud that
    it then leaves out of the plan. **If the full line is missing, stop**, unless you have confirmed in the Anyscale
-   console, signed in to the organization that owns the cloud, that it is already gone. That is the case, for example,
-   when an earlier destroy deleted the cloud and then failed on the bucket.
+   console, signed in to the organization that owns the cloud, that it is already gone. This holds after an earlier
+   destroy too, because the provider can count a cloud as deleted while it still exists.
 2. Delete the cloud's services and stop its workloads. Deleting a service can leave its load balancer behind; deleting
    the cloud removes it.
 3. Back up anything you need, and empty the bucket. A bucket that isn't empty stops the destroy after the cloud is
@@ -197,7 +197,12 @@ while the cloud still exists.
    Terraform deletes the cloud first, then the Google Cloud resources, because Anyscale signs in through the identity
    pool and uses the access service account to remove the load balancers. Deleting the cloud can take several minutes,
    and times out after 30. If it fails, fix what the error names and repeat this step.
-5. Before you use this configuration again, remove `anyscale_cloud_id` from `terraform.tfvars`.
+5. Confirm in the Anyscale console, signed in to the organization that owns the cloud, that the cloud is gone. **A
+   destroy that finishes isn't proof**: if deleting the cloud times out and the token has lost access, the provider
+   counts the cloud as deleted, with no warning. If the cloud is still there, Anyscale may need its way to sign in back
+   before it can delete it. See
+   [If the identity pool was deleted before the cloud](#if-the-identity-pool-was-deleted-before-the-cloud).
+6. Once the cloud is gone, remove `anyscale_cloud_id` from `terraform.tfvars` before you use this configuration again.
 
 ### If a plan can't find the cloud
 
