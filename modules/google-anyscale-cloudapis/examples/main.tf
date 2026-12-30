@@ -35,7 +35,8 @@ module "kitchen_sink" {
     "certificatemanager.googleapis.com",
     "cloudresourcemanager.googleapis.com",
     "serviceusage.googleapis.com",
-    "deploymentmanager.googleapis.com"
+    "deploymentmanager.googleapis.com",
+    "config.googleapis.com"
   ]
   anyscale_activate_optional_apis = [
     "monitoring.googleapis.com",

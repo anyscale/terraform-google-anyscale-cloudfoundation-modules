@@ -42,7 +42,8 @@ variable "anyscale_activate_required_apis" {
     "certificatemanager.googleapis.com",
     "cloudresourcemanager.googleapis.com",
     "serviceusage.googleapis.com",
-    "deploymentmanager.googleapis.com"
+    "deploymentmanager.googleapis.com",
+    "config.googleapis.com"
   ]
 }
 
