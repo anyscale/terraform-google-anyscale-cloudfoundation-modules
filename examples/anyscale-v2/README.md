@@ -14,8 +14,8 @@ Creates a v2 stack including:
 ## Register the cloud
 
 This example creates only the Google Cloud resources. You register the Anyscale Cloud yourself with the Anyscale CLI: the
-`registration_command` output has the command. Terraform doesn't know about that cloud, so delete it with the CLI before
-you run `terraform destroy`.
+`registration_command` output has the command. Terraform doesn't know about that cloud, so delete it with the CLI, back up
+and empty the bucket, and then run `terraform destroy`.
 
 Every other example here registers the cloud with the
 [Anyscale provider](https://registry.terraform.io/providers/anyscale/anyscale/latest), so one apply creates the Google
