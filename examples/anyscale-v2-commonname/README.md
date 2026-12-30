@@ -14,8 +14,9 @@ It builds:
 ## Before you start
 
 - Install Terraform or OpenTofu, 1.9.0 or later. With OpenTofu, run `tofu` instead of `terraform`.
-- Sign in to Google Cloud, for example with `gcloud auth application-default login`. Creating the project
-  needs `roles/resourcemanager.projectCreator` on your folder and `roles/billing.user` on your billing account.
+- Sign in to Google Cloud, for example with `gcloud auth login --update-adc`, which signs in both `gcloud` and
+  Terraform. Creating the project needs `roles/resourcemanager.projectCreator` on your folder and `roles/billing.user`
+  on your billing account.
 - Get an Anyscale token with permission to create clouds: install the Anyscale CLI and run `anyscale login`, or export
   `ANYSCALE_CLI_TOKEN`. The token decides which Anyscale organization the cloud belongs to and which one may sign in to
   the project.
