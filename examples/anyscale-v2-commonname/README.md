@@ -174,42 +174,49 @@ access, the provider treats the cloud as already deleted. The destroy plan then 
 with no warning, even when `anyscale_cloud_id` is set. Applying it deletes the project and Anyscale's way to sign in,
 while the cloud still exists.
 
-1. Delete the cloud's services and stop its workloads. Deleting a service can leave its load balancer behind; deleting
-   the cloud removes it.
-2. Back up anything you need, and empty the bucket. A bucket that isn't empty stops the destroy after the cloud is
-   already gone.
-3. Check that your Anyscale token belongs to the organization that owns the cloud: `anyscale cloud list`, run with the
-   same token, must show the cloud. Then run:
+1. Check that your Anyscale token belongs to the organization that owns the cloud: `anyscale cloud list`, run with the
+   same token, must show the cloud's name and ID. Then run:
 
    ```sh
    terraform plan -destroy
    ```
 
-   Go on only if the plan says `anyscale_cloud.this will be destroyed` and shows the `id` you expect. **If the cloud
-   isn't in the plan, stop**, unless you have confirmed in the Anyscale console, signed in to the organization that owns
-   it, that the cloud is already gone.
-4. Run `terraform destroy` with the same token, and check for `anyscale_cloud.this` again before you answer `yes`. It
-   deletes the cloud first, then the Google Cloud resources, because Anyscale signs in through the identity pool and
-   uses the access service account to remove the load balancers. Deleting the cloud can take several minutes, and times
-   out after 30.
+   Go on only if the plan has the full line `anyscale_cloud.this will be destroyed`, with the `id` you expect below it.
+   The address alone proves nothing: Terraform also prints `anyscale_cloud.this: Refreshing state...` for a cloud that
+   it then leaves out of the plan. **If the full line is missing, stop**, unless you have confirmed in the Anyscale
+   console, signed in to the organization that owns the cloud, that it is already gone. That is the case, for example,
+   when an earlier destroy deleted the cloud and then failed on the bucket.
+2. Delete the cloud's services and stop its workloads. Deleting a service can leave its load balancer behind; deleting
+   the cloud removes it.
+3. Back up anything you need, and empty the bucket. A bucket that isn't empty stops the destroy after the cloud is
+   already gone.
+4. Run `terraform destroy` with the same token, and without `-auto-approve`. Before you answer `yes`, look again for the
+   full line `anyscale_cloud.this will be destroyed` with the `id` you expect. If it is missing, answer `no`,
+   unless you have confirmed, as in step 1, that the cloud is already gone.
+
+   Terraform deletes the cloud first, then the Google Cloud resources, because Anyscale signs in through the identity
+   pool and uses the access service account to remove the load balancers. Deleting the cloud can take several minutes,
+   and times out after 30. If it fails, fix what the error names and repeat this step.
 5. Before you use this configuration again, remove `anyscale_cloud_id` from `terraform.tfvars`.
 
 ### If a plan can't find the cloud
 
-With `anyscale_cloud_id` set, a normal plan or apply fails when the token can't see the cloud:
+With `anyscale_cloud_id` set, a normal plan or apply fails when the token can't see a cloud with that ID and name:
 
-- `Resource precondition failed`, if the cloud is still in the Terraform state. The provider may also warn
-  `Cloud Treated As Deleted`.
-- `Cannot import non-existent remote object`, if the cloud is no longer in the state.
+- `Resource precondition failed`, if the cloud is still in the Terraform state, or if the ID exists but the name is
+  different. The provider may also warn `Cloud Treated As Deleted`.
+- `Cannot import non-existent remote object`, if the cloud isn't in the state and the token can't see the ID.
 
-Both have two possible causes: the cloud was deleted, or the token is wrong. **Check the token first.** Remove
-`anyscale_cloud_id` only after you have confirmed that the cloud is gone. Without the ID, the next apply creates a new
-cloud, and with another organization's token it also locks out the organization that owns the cloud.
+The ID or name may be mistyped, the token may be wrong, or the cloud may have been deleted. **Check the ID, the name and
+the token first.** Remove `anyscale_cloud_id` only after you have confirmed that the cloud is gone. Without the ID, the
+next apply creates a new cloud, or takes over a cloud that the token can see and that has the same name. With another
+organization's token, it also locks out the organization that owns the cloud.
 
 ### If the identity pool was deleted before the cloud
 
 Anyscale then can't sign in, so the cloud can't be deleted cleanly. Google Cloud keeps a deleted pool and its provider for
-30 days, and you can't reuse their IDs until then. Restore both:
+30 days, and you can't reuse their IDs until then. If the project was deleted too, restore it first with
+`gcloud projects undelete <project ID>`, which also works for 30 days. Then restore both:
 
 ```sh
 gcloud iam workload-identity-pools undelete <pool ID> --location=global --project=<project ID>
