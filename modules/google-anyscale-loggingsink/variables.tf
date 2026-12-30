@@ -50,6 +50,27 @@ variable "sink_destination" {
   default     = null
 }
 
+variable "sink_filter" {
+  description = <<-EOF
+    (Optional) The filter for the `_Default` sink. Only log entries that match it are routed to the sink's destination.
+
+    The default is Google's built-in filter for this sink. It keeps Admin Activity, System Event, and Access Transparency audit logs out of `_Default`; Google already stores them in the `_Required` bucket, and a second copy in `_Default` can raise costs. Other audit logs, such as Data Access, still go to `_Default`.
+
+    - A custom filter replaces the default. Include the default's text to keep those audit logs out.
+    - A filter set outside Terraform is overwritten on the next apply unless you put it in this variable.
+    - `null` uses the default.
+    - `""` removes the filter, so everything the exclusion filter doesn't match is routed. On a new install this takes two applies: the Google provider leaves the built-in filter in place on the first one, and the next plan shows its removal.
+
+    ex:
+    ```
+    sink_filter = "severity>=ERROR"
+    ```
+  EOF
+  type        = string
+  nullable    = false
+  default     = "NOT LOG_ID(\"cloudaudit.googleapis.com/activity\") AND NOT LOG_ID(\"externalaudit.googleapis.com/activity\") AND NOT LOG_ID(\"cloudaudit.googleapis.com/system_event\") AND NOT LOG_ID(\"externalaudit.googleapis.com/system_event\") AND NOT LOG_ID(\"cloudaudit.googleapis.com/access_transparency\") AND NOT LOG_ID(\"externalaudit.googleapis.com/access_transparency\")"
+}
+
 variable "sink_exclusion_filter" {
   description = <<-EOF
     (Optional) The exclusion filter for the sink. Matching log entries are not exported.

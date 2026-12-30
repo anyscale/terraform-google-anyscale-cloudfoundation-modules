@@ -1714,3 +1714,24 @@ variable "enable_anyscale_loggingsink" {
   type        = bool
   default     = true
 }
+
+variable "anyscale_loggingsink_filter" {
+  description = <<-EOT
+    (Optional) The filter for the `_Default` Log Sink. Only log entries that match it are routed to the sink's destination. Only applies when `enable_anyscale_loggingsink` is true.
+
+    The default is Google's built-in filter for this sink. It keeps Admin Activity, System Event, and Access Transparency audit logs out of `_Default`; Google already stores them in the `_Required` bucket, and a second copy in `_Default` can raise costs. Other audit logs, such as Data Access, still go to `_Default`.
+
+    - A custom filter replaces the default. Include the default's text to keep those audit logs out.
+    - A filter set outside Terraform is overwritten on the next apply unless you put it in this variable.
+    - `null` uses the default.
+    - `""` removes the filter, so everything the exclusion filter doesn't match is routed. On a new install this takes two applies: the Google provider leaves the built-in filter in place on the first one, and the next plan shows its removal.
+
+    ex:
+    ```hcl
+    anyscale_loggingsink_filter = "severity>=ERROR"
+    ```
+  EOT
+  type        = string
+  nullable    = false
+  default     = "NOT LOG_ID(\"cloudaudit.googleapis.com/activity\") AND NOT LOG_ID(\"externalaudit.googleapis.com/activity\") AND NOT LOG_ID(\"cloudaudit.googleapis.com/system_event\") AND NOT LOG_ID(\"externalaudit.googleapis.com/system_event\") AND NOT LOG_ID(\"cloudaudit.googleapis.com/access_transparency\") AND NOT LOG_ID(\"externalaudit.googleapis.com/access_transparency\")"
+}
