@@ -97,10 +97,9 @@ it also applies to a cloud that you imported.
 ## Troubleshooting
 
 - **`anyscale cloud verify` reports the cloud as `FAILED`.** This can happen when the Infrastructure Manager API
-  (`config.googleapis.com`) is off, and this example doesn't turn it on. Our test job ran without it. If you answer `y`
-  when the command offers to enable the API, that changes your project outside Terraform. The command also asks whether
-  the access service account's permissions are enough. Answer `y`: the module gives it a custom role instead of Editor
-  or Owner.
+  (`config.googleapis.com`) is off. Our test job ran without it. If you answer `y` when the command offers to enable the
+  API, that changes your project outside Terraform. The command also asks whether the access service account's
+  permissions are enough. Answer `y`: the module gives it a custom role instead of Editor or Owner.
 - **The plan can't find the cloud's ID or name.** Check `anyscale_cloud_id`, `anyscale_cloud_name` and the token. Remove
   `anyscale_cloud_id` only if the cloud is really gone.
 - **The identity pool was deleted before the cloud**, so Anyscale can't sign in to delete the cloud. For 30 days, Google
