@@ -70,7 +70,7 @@ one is public).
    and `anyscale_cloud_id` to the name and ID that `anyscale cloud list` shows.
 2. Applying turns off automatic user access, lineage tracking and aggregated logs. To keep one, add
    `auto_add_user = true`, `lineage_tracking_enabled = true` or `aggregated_logs_enabled = true` to the `anyscale_cloud`
-   resource in `cloud.tf`. Organizations that use role bindings refuse `auto_add_user = true`.
+   resource in `cloud.tf`. Organizations that use role bindings can refuse `auto_add_user = true`.
 3. Run `terraform init -upgrade` and `terraform plan`. New labels and descriptions are expected. If the plan changes
    another setting of the cloud that you want to keep, set it in `cloud.tf` and plan again.
 4. When the plan says `1 to import` and `0 to destroy`, run `terraform apply`. Keep `anyscale_cloud_id` set.
