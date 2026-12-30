@@ -35,7 +35,16 @@ variable "anyscale_cloud_name" {
 
 # Project Related Required Variables
 variable "root_project_id" {
-  description = "(Required) Google project ID to deploy Anyscale resources. Will create a new sub-project by default."
+  description = <<-EOT
+    (Required) The number of the Google Cloud folder to create the new project in.
+
+    Despite the variable's name, this is a folder number and not a project ID.
+
+    ex:
+    ```
+    root_project_id = "123456789012"
+    ```
+  EOT
   type        = string
 }
 variable "billing_account_id" {
