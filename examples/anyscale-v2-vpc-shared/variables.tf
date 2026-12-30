@@ -44,6 +44,8 @@ variable "existing_project_id" {
     ```
   EOT
   type        = string
+  # With null, the module would create a new project.
+  nullable = false
 }
 
 variable "existing_vpc_name" {

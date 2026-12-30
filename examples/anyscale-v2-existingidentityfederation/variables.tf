@@ -37,6 +37,8 @@ variable "anyscale_cloud_name" {
 variable "existing_project_id" {
   description = "(Required) Google project ID to deploy Anyscale resources."
   type        = string
+  # With null, the module would create a new project.
+  nullable = false
 }
 
 variable "customer_ingress_cidr_ranges" {
@@ -66,6 +68,8 @@ variable "existing_workload_identity_provider_name" {
     ```
   EOT
   type        = string
+  # With null, the module would create a new identity pool and provider.
+  nullable = false
 }
 
 

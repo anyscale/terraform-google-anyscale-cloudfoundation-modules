@@ -37,6 +37,8 @@ variable "anyscale_cloud_name" {
 variable "existing_project_id" {
   description = "(Required) Google project ID to deploy Anyscale resources."
   type        = string
+  # With null, the module would create a new project.
+  nullable = false
 }
 # variable "billing_account_id" {
 #   description = "(Required) Google billing account ID to deploy Anyscale resources."
