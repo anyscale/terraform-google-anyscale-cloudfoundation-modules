@@ -28,7 +28,8 @@ Later, a plan that replaces the Memorystore instance also replaces the cloud. Re
 If the instance was rebuilt outside Terraform under the same name, the plan doesn't replace the cloud and gives no
 warning, and the cloud can keep the old endpoint. Before you rely on head node fault tolerance again, compare the
 instance's address with the `memorystore_endpoint` that `terraform state show anyscale_cloud.this` shows. An imported
-cloud shows none. The provider can change the endpoint only by replacing the cloud.
+cloud shows none. Ask Anyscale support which endpoint the cloud uses. The provider can change the endpoint only by
+replacing the cloud.
 
 ## What it builds
 
@@ -57,8 +58,6 @@ You need:
 the token and lets only that organization sign in to the Google Cloud project. If you later plan with a token for another
 organization, the plan changes the workload identity provider's `attribute_condition`. Applying it would lock out the
 organization that owns the cloud. Once `anyscale_cloud_id` is set, a normal plan or apply stops with an error instead.
-**Destroy has no such protection**: with the wrong token, a plain `terraform destroy` can delete the Google Cloud
-resources and leave the cloud behind. Delete in two steps, as in [Delete the cloud](#delete-the-cloud).
 
 ## Create the cloud
 
@@ -123,10 +122,9 @@ terraform apply
 These are in-place changes. They add the ID to the `anyscale-cloud-id` label on the project, bucket, Filestore and
 Memorystore. The plan should show no change to the cloud and nothing to destroy.
 
-Until you set the ID, every plan warns that a cloud with this name already exists. That is your own cloud, so the
-warning is expected, and setting the ID stops it. With the ID set, every normal plan and apply also checks that your token
-can see a cloud with this ID and name, and stops if it can't. `terraform destroy` and `terraform plan -destroy` don't make
-this check.
+Until you set the ID, every plan warns that a cloud with this name already exists. That is your own cloud, so the warning
+is expected, and setting the ID stops it. With the ID set, every normal plan and apply also checks that your token can
+see a cloud with this ID and name, and stops if it can't.
 
 ## If you already registered this cloud with the CLI
 
@@ -176,38 +174,19 @@ stay on the release of this module that you already use, or follow the [`anyscal
 
 ## Delete the cloud
 
-Delete the cloud first, check that it is gone, and only then delete the Google Cloud resources, including the project.
-This can't be undone, and it also applies to a cloud that you imported.
+`terraform destroy` deletes the cloud, then the Google Cloud resources, including the project. This can't be undone, and
+it also applies to a cloud that you imported.
 
-**Don't run `terraform destroy` alone: it skips the check in step 3.** If Terraform wrongly counts the cloud as deleted,
-the same run deletes the project and Anyscale's way to sign in while the cloud still exists.
-
-1. Delete the cloud's services, stop its workloads, and back up anything you need from the bucket. Deleting a service
-   can leave its load balancer behind; deleting the cloud removes it.
-2. Delete only the cloud:
-
-   ```sh
-   terraform destroy -target=anyscale_cloud.this
-   ```
-
-   Answer `yes` only if the plan says `anyscale_cloud.this will be destroyed`, with the `id` you expect, and
-   `1 to destroy`. The warning about resource targeting is expected. Deleting the cloud can take several minutes.
-
-   If it says `No changes` instead, stop, and check the token and the Terraform state. It doesn't mean that the cloud is
-   gone. With a wrong token, that run has also removed the cloud from the Terraform state, so the right token alone
-   doesn't fix it. Switch to the right token, make sure `anyscale_cloud_id` is set, and run `terraform plan`. Apply only
-   if it says `1 to import` and `0 to destroy`, and shows no change to the cloud itself. If `anyscale_cloud_id` wasn't
-   set before, the label changes from [Finish the setup](#finish-the-setup) are expected. Then repeat this step.
-3. Confirm in the Anyscale console, signed in to the organization that owns the cloud, that the cloud is gone.
-   Terraform's own success isn't proof, because a deletion request that times out and is then refused access counts as
-   deleted. If the cloud is still there, stop, and keep the Google Cloud resources: Anyscale needs them to delete it.
-4. Empty the bucket, then delete the Google Cloud resources:
+1. Delete the cloud's services, stop its workloads, and back up anything you need from the bucket.
+2. Empty the bucket, then run:
 
    ```sh
    terraform destroy
    ```
 
-5. Remove `anyscale_cloud_id` from `terraform.tfvars` before you use this configuration again.
+   If new files reach the bucket before Terraform deletes it, the destroy stops with an error. Empty the bucket and run
+   `terraform destroy` again.
+3. Remove `anyscale_cloud_id` from `terraform.tfvars` before you use this configuration again.
 
 ### If a plan can't find the cloud
 
