@@ -152,6 +152,11 @@ CONFIG = {"workflows": [{"file": "main.yml", "branch": None, "event": None}],
           "ignoreChecks": [], "notes": None}
 
 
+def settings(**entry):
+    """CONFIG with its one workflow changed."""
+    return dict(CONFIG, workflows=[dict(CONFIG["workflows"][0], **entry)])
+
+
 # ------------------------------------------------------------- fake commands
 
 
@@ -197,6 +202,11 @@ class Gh:
         if callable(runs):
             runs = runs(int(argv[argv.index("--limit") + 1]))
         return None if runs is None else json.dumps(runs)
+
+
+    def limits(self):
+        return [int(call[call.index("--limit") + 1]) for call in self.calls
+                if call[1:3] == ["run", "list"]]
 
 
 class Rig:
@@ -1276,9 +1286,7 @@ class WorkflowTests(unittest.TestCase):
             else [gh_run(number) for number in range(25, 3, -1)])}
         payload, error = cw.fetch_workflows(rig.gh, CONFIG,
                                             {"main.yml": {"seen": ["5.1"]}})
-        limits = [int(call[call.index("--limit") + 1]) for call in rig.gh.calls
-                  if "--limit" in call]
-        self.assertEqual(limits[-2:], [10, 100])
+        self.assertEqual(rig.gh.limits()[-2:], [10, 100])
         self.assertEqual(payload["main.yml"]["runs"][0]["serial"], 4)
 
     def test_a_page_with_an_unknown_row_still_reads_back(self):
@@ -1288,9 +1296,7 @@ class WorkflowTests(unittest.TestCase):
             else [gh_run(serial) for serial in range(25, 16, -1)]
             + [gh_run(9, conclusion=None)])}
         cw.fetch_workflows(rig.gh, CONFIG, {"main.yml": {"seen": ["5.1"]}})
-        limits = [int(call[call.index("--limit") + 1]) for call in rig.gh.calls
-                  if "--limit" in call]
-        self.assertEqual(limits[-2:], [10, 100])
+        self.assertEqual(rig.gh.limits()[-2:], [10, 100])
 
     def test_a_doubled_row_does_not_cut_the_read_back_short(self):
         rig = self.rig()
@@ -1299,9 +1305,7 @@ class WorkflowTests(unittest.TestCase):
             else [gh_run(serial) for serial in range(25, 17, -1)]
             + [gh_run(17), gh_run(17)])}
         cw.fetch_workflows(rig.gh, CONFIG, {"main.yml": {"seen": ["5.1"]}})
-        limits = [int(call[call.index("--limit") + 1]) for call in rig.gh.calls
-                  if "--limit" in call]
-        self.assertEqual(limits[-2:], [10, 100])
+        self.assertEqual(rig.gh.limits()[-2:], [10, 100])
 
     def test_the_bound_is_a_line_once(self):
         rig = self.rig()
@@ -1368,56 +1372,52 @@ class DeepReadTests(unittest.TestCase):
 
 
 class NoRunsTests(unittest.TestCase):
-    def config(self, **entry):
-        return {"workflows": [dict({"file": "main.yml", "branch": None, "event": None},
-                                   **entry)], "ignoreChecks": [], "notes": None}
-
     def test_a_setting_with_no_runs_is_said_once_even_after_a_restart(self):
-        rig = Rig(config=self.config(branch="typo", event="push"))
+        rig = Rig(config=settings(branch="typo", event="push"))
         self.assertEqual(rig.workflows({"main.yml": []}),
                          ["main.yml on typo for push: no runs found"])
         self.assertEqual(rig.workflows({"main.yml": []}), [])
         self.assertEqual(rig.restored().workflows({"main.yml": []}), [])
 
     def test_another_setting_is_said_again(self):
-        rig = Rig(config=self.config(branch="typo"))
+        rig = Rig(config=settings(branch="typo"))
         rig.workflows({"main.yml": []})
-        rig = Rig(state=rig.state, config=self.config(branch="other"))
+        rig = Rig(state=rig.state, config=settings(branch="other"))
         self.assertEqual(rig.workflows({"main.yml": []}),
                          ["main.yml on other: no runs found"])
 
     def test_a_changed_setting_starts_from_its_own_history(self):
-        rig = Rig(config=self.config(branch="main"))
+        rig = Rig(config=settings(branch="main"))
         rig.workflows({"main.yml": [gh_run(1)]})
-        rig = Rig(state=rig.state, config=self.config(branch="other"))
+        rig = Rig(state=rig.state, config=settings(branch="other"))
         self.assertEqual(rig.workflows({"main.yml": [
             gh_run(2, conclusion="failure", branch="other"),
             gh_run(3, branch="other")]}), [])
 
     def test_two_settings_of_one_file_are_both_watched(self):
-        config = self.config(branch="main")
-        config["workflows"] += self.config(event="push")["workflows"]
+        config = settings(branch="main")
+        config["workflows"] += settings(event="push")["workflows"]
         rig = Rig(config=config)
         self.assertEqual(rig.workflows({"main.yml": []}),
                          ["main.yml for push: no runs found",
                           "main.yml on main: no runs found"])
 
     def test_a_file_github_does_not_know_has_no_runs(self):
-        rig = Rig(config=self.config(file="gone.yml"))
+        rig = Rig(config=settings(file="gone.yml"))
         payload, error = cw.fetch_workflows(rig.gh, rig.config, None)
         self.assertIsNone(error)
         self.assertEqual(rig.apply("workflows", payload), ["gone.yml: no runs found"])
 
     def test_a_failed_read_is_not_a_missing_workflow(self):
         for files in (["main.yml"], None):         # it exists; the list failed too
-            rig = Rig(config=self.config())
+            rig = Rig(config=settings())
             rig.gh.files = files
             payload, error = cw.fetch_workflows(rig.gh, rig.config, None)
             self.assertEqual(error, "can't read the runs of main.yml")
             self.assertEqual(rig.apply("workflows", payload), [])
 
     def test_a_run_still_going_is_a_run(self):
-        rig = Rig(config=self.config())
+        rig = Rig(config=settings())
         self.assertEqual(rig.workflows({"main.yml": [gh_run(1, conclusion="")]}), [])
         self.assertEqual(rig.workflows({"main.yml": [gh_run(1, conclusion="failure")]}),
                          ["main.yml: failed (main)"])
@@ -1457,15 +1457,21 @@ class HeldRunTests(unittest.TestCase):
                          ["main.yml: waiting for approval (fork-1)"])
         self.assertEqual(self.page(*recent, gh_run(60, conclusion="failure"),
                                    held=[held_run(50)]), [])    # older history
-        self.assertEqual(self.page(*recent, gh_run(50, attempt=2, branch="fork-1",
-                                                   conclusion="failure")),
+        failed = gh_run(50, attempt=2, branch="fork-1", conclusion="failure")
+        self.assertEqual(self.page(*recent, failed),
                          ["main.yml: no longer waiting for approval (fork-1)",
                           "main.yml: failed (fork-1)"])
+        self.assertEqual(self.page(*recent, failed), [])
+
+    def test_a_held_run_outlasts_the_remembered_history(self):
+        self.page(gh_run(50), held=[held_run(40)])
+        for start in range(100, 100 + 2 * cw.SEEN_RUNS, 100):
+            self.page(*[gh_run(start + step) for step in range(100)], held=[held_run(40)])
+        self.assertIn("main.yml: failed (fork-1)", self.page(
+            gh_run(40, attempt=2, branch="fork-1", conclusion="failure")))
 
     def test_only_the_runs_a_setting_asks_for_count(self):
-        self.rig = Rig(config={"workflows": [{"file": "main.yml", "branch": "main",
-                                              "event": "push"}],
-                               "ignoreChecks": [], "notes": None})
+        self.rig = Rig(config=settings(branch="main", event="push"))
         self.assertEqual(self.page(gh_run(1), held=[
             held_run(2, file="other.yml", branch="main", event="push"),
             held_run(3, event="push"), held_run(4, branch="main"),
@@ -1587,13 +1593,16 @@ class TalkTests(unittest.TestCase):
         self.assertEqual(self.read(comment(2, author=None)), ["PR #4: comment by ghost"])
 
     def test_a_deleted_comment_does_not_make_an_older_one_news(self):
-        self.read(comment(5), comment(6))
-        rig = self.rig.restored()
-        rig.state["sources"]["github"]["talk"]["4"] = [
-            key for key in rig.state["sources"]["github"]["talk"]["4"]
-            if "00:01" not in key]
-        self.assertEqual(rig.github([reply(prs=[pull(4, comments=[
-            comment(1), comment(6)])])]), [])
+        self.read(comment(20), comment(21))        # a page of two
+        self.assertEqual(self.read(comment(10), comment(20)), [])
+        self.assertEqual(self.read(comment(20), comment(22)),
+                         ["PR #4: comment by visitor-1"])
+
+    def test_a_comment_that_shows_late_is_still_news(self):
+        self.read(comment(20))
+        self.assertEqual(self.read(comment(18, "visitor-2"), comment(20)),
+                         ["PR #4: comment by visitor-2"])
+        self.assertEqual(self.read(comment(18, "visitor-2"), comment(20)), [])
 
     def test_a_new_pull_requests_first_comment_is_news(self):
         self.assertEqual(self.rig.github([reply(prs=[
@@ -1603,12 +1612,12 @@ class TalkTests(unittest.TestCase):
     def test_a_reopened_pull_request_does_not_repeat_its_comments(self):
         self.rig.gh.states = {"4": "CLOSED"}
         self.rig.github([reply()])
-        self.assertEqual(self.read(comment(1), comment(2)),
+        self.assertEqual(self.read(comment(1), comment(20)),
                          ["PR #4: opened (A change)", "PR #4: comment by visitor-1"])
         self.assertEqual(self.rig.github([reply(prs=[       # closed before the watch
-            pull(3, comments=[comment(1)]),
-            pull(4, comments=[comment(1), comment(2)])])]),
-            ["PR #3: opened (A change)"])
+            pull(3, comments=[comment(1), comment(30, "visitor-2")]),
+            pull(4, comments=[comment(1), comment(20)])])]),
+            ["PR #3: opened (A change)", "PR #3: comment by visitor-2"])
 
     def test_a_restart_repeats_nothing_and_reports_what_came_meanwhile(self):
         self.read(comment(1), comment(2))
@@ -1620,9 +1629,8 @@ class TalkTests(unittest.TestCase):
 class UpgradeTests(unittest.TestCase):
     """A state written by version 3 of the watch, read by this one."""
 
-    CONFIG = {"workflows": [{"file": "main.yml", "branch": "main", "event": None}],
-              "ignoreChecks": [], "notes": {"file": "N.md", "start": "## A",
-                                            "end": "## B"}}
+    CONFIG = dict(settings(branch="main"),
+                  notes={"file": "N.md", "start": "## A", "end": "## B"})
 
     def rig(self, failing=False, mark="9.1", seen=("8.1", "9.1"), notes="\n- a\n"):
         state = {"version": 3, "sources": {
@@ -1671,8 +1679,9 @@ class UpgradeTests(unittest.TestCase):
         page = [gh_run(8), gh_run(9, conclusion="action_required")]
         self.assertEqual(rig.workflows({"main.yml": page}, held=held),
                          ["main.yml: waiting for approval (main)"])
-        page.append(gh_run(10))                    # nothing had failed before it
-        self.assertEqual(rig.workflows({"main.yml": page}, held=held), [])
+        page.append(gh_run(10))                    # closes the failure it reported
+        self.assertEqual(rig.workflows({"main.yml": page}, held=held),
+                         ["main.yml: passing again"])
         self.assertEqual(rig.workflows({"main.yml": [
             gh_run(8), gh_run(9, attempt=2, conclusion="failure"), gh_run(10)]}),
             ["main.yml: no longer waiting for approval (main)",
@@ -1682,6 +1691,10 @@ class UpgradeTests(unittest.TestCase):
         rig = self.rig(failing=True)
         self.assertEqual(rig.workflows({"main.yml": [gh_run(10)]}),
                          ["main.yml: passing again"])
+
+    def test_a_setting_that_never_had_runs_is_said(self):
+        self.assertEqual(self.rig(mark="", seen=()).workflows({"main.yml": []}),
+                         ["main.yml on main: no runs found"])
 
     def test_a_section_saved_without_its_start_marker_is_not_known(self):
         self.assertEqual(self.rig(notes="").apply("notes", "\n- old\n"), [])

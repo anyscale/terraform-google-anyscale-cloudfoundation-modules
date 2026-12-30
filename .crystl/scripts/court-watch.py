@@ -19,16 +19,19 @@ question cards, once per id and once when settled, except a card an automatic
 check settles within seconds. `crystl notify` reports of kind done and blocked
 from the current hand's workers.
 
-From GitHub: a pull request opened, merged, closed, marked ready or draft, or
-given new commits (not a draft's); its finished CI result with the failed
-checks named; its CI starting to wait for approval, as on a fork's, and no
-longer waiting; a merge conflict appearing or clearing; new comments and
-reviews on an open one, by number, author and kind and never their text, a
-line per person and read, leaving out bots and the account `gh` is signed in
-with; CI on the default branch and each configured workflow, once per failed
-run and once when it works again; a run of such a workflow waiting for
-approval; a configured workflow with no runs, once per setting; each new
-release tag; and the notes section the settings name, with the lines added.
+From GitHub:
+- a pull request opened, merged, closed, marked ready or draft, or given new
+  commits (not a draft's); its finished CI result with the failed checks named;
+  its CI waiting for approval, as on a fork's; a merge conflict; each of the last
+  two again when it ends
+- new comments and reviews on an open pull request: its number, the author and
+  the kind, never the text; a line per person and read, without bots and the
+  account `gh` is signed in with
+- CI on the default branch and each configured workflow, once per failed run and
+  once when it works again; a run of such a workflow waiting for approval, and no
+  longer; a configured workflow with no runs, once per setting
+- each new release tag
+And the notes section the settings name, with the lines added.
 
 One thread owns the state, the output and every decision; reader threads only
 fetch and hand back a snapshot or an error. A source that cannot be read, or
@@ -43,16 +46,17 @@ prints one line starting "STOPPED:" and exits non-zero.
 the watch was off are not recovered: after every restart the crown reads
 `crystl shards` and the hand's screen for anything sent meanwhile.
 
-Each GitHub read takes a workflow's newest runs; every tenth, about 15 minutes
-apart, and the first go RUNS_BOUND runs back, for one that finished late or was
-re-run. Not seen: a re-run of an older run than those, an attempt replaced by
-the next between two reads, a run held by a deployment environment's rules, and
-a comment on a pull request that closed before the next read.
+A workflow's runs are read back to the last one known; every tenth read, about
+15 minutes apart, and the first go RUNS_BOUND runs back, for one that finished
+late or was re-run. Not seen: a re-run of a run older than those, an attempt
+replaced by the next between two reads, a run held by a deployment
+environment's rules, and a comment on a pull request closed before the next read.
 
 Settings are court-watch.json beside this file; the state and lock files are in
 the checkout's .crystl/. Python 3.9, standard library only.
 """
 import argparse
+import calendar
 import fcntl
 import itertools
 import json
@@ -88,8 +92,7 @@ SILENT_CHANGES = 3        # shard changes needed to call a silent stream stuck
 RUNS_FIRST, RUNS_BOUND = 10, 100   # workflow runs read now, and at most
 DEEP_EVERY = 10           # every so many reads, the first included, go that far back
 SEEN_RUNS = 200           # run attempts remembered per workflow
-SEEN_TALK = 100           # comments and reviews remembered per pull request
-SEEN_PULLS = 100          # pull requests, closed ones too, whose comments are remembered
+TALK_OVERLAP = 300        # seconds of comments remembered, for one that shows late
 TAG_RE = re.compile(r"^v\d+\.\d+\.\d+$")
 FAILED_TURNS = ("errored", "failed", "error")
 NAME_CAP, TITLE_CAP, QUESTION_CAP = 40, 80, 300
@@ -540,6 +543,15 @@ def read_talk(node, viewer):
     return sorted(found, key=lambda item: item[0])
 
 
+def talk_start(keys):
+    """The key TALK_OVERLAP before the newest one, or '' without any."""
+    if not keys:
+        return ""
+    form = "%Y-%m-%dT%H:%M:%SZ"
+    newest = calendar.timegm(time.strptime(max(keys).split(" ")[0], form))
+    return time.strftime(form, time.gmtime(newest - TALK_OVERLAP))
+
+
 def keep_finished(old, new, head):
     """A run in progress never replaces the last finished result of the same commit."""
     if new.get("ci") is None and old.get("ci") and old.get("head") == head:
@@ -548,7 +560,7 @@ def keep_finished(old, new, head):
 
 
 def read_github(runner):
-    """(the repository, its open pull requests, the account), or Nones if not all read.
+    """(the repository, its open pull requests, the account), or None if not all read.
 
     `gh` follows the cursor itself and, with --slurp, returns every page as one
     JSON array, so one call reads the lot. If it fails, nothing in it is known.
@@ -557,27 +569,27 @@ def read_github(runner):
             "-F", "owner={owner}", "-F", "repo={repo}", "-f", "query=" + GH_QUERY]
     pages = jload(runner.run(argv, GH_TIMEOUT))
     if not isinstance(pages, list) or not pages:
-        return None, None, None
+        return None
     pulls = []
     for page in pages:
         if not isinstance(page, dict) or page.get("errors"):
-            return None, None, None
+            return None
         repo, viewer = dig(page, "data", "repository"), dig(page, "data", "viewer", "login")
         if not viewer or not isinstance(repo, dict) \
                 or not isinstance(repo.get("defaultBranchRef"), dict):
-            return None, None, None
+            return None
         found = dig(repo, "pullRequests")
         if not isinstance(found, dict) or not isinstance(found.get("nodes"), list):
-            return None, None, None
+            return None
         pulls += found["nodes"]
     if dig(pages[-1], "data", "repository", "pullRequests", "pageInfo", "hasNextPage"):
-        return None, None, None                 # the cursor never finished
+        return None                 # the cursor never finished
     for node in pulls:
         if not isinstance(node, dict) or node.get("number") is None \
                 or not isinstance(node.get("headRefOid"), str) \
                 or not isinstance(node.get("isDraft"), bool) \
                 or not isinstance(node.get("title"), str):
-            return None, None, None             # a pull request row we cannot trust
+            return None             # a pull request row we cannot trust
     return dig(pages[0], "data", "repository"), pulls, viewer
 
 
@@ -726,9 +738,10 @@ def pr_state(runner, number):
 
 def fetch_github(runner, config, old):
     """(snapshot, error): the GraphQL picture, read all at once or not at all."""
-    repo, pulls, viewer = read_github(runner)
-    if repo is None:
+    read = read_github(runner)
+    if read is None:
         return None, "can't read GitHub (check that gh is logged in and online)"
+    repo, pulls, viewer = read
     old = old or {}
     watched = {entry["file"] for entry in config["workflows"]}
     snapshot = github_snapshot(repo, pulls, old, config["ignoreChecks"], watched)
@@ -756,12 +769,11 @@ def fetch_notes(spec, checkout):
             text = handle.read()
     except OSError:
         return None, "can't read %s" % clean(spec["file"], 80)
-    _, start, rest = text.partition(spec["start"])
-    section, end, _ = rest.partition(spec["end"])
-    if not start or not end:
-        return None, 'can\'t find the %s marker "%s" in %s' % (
-            "end" if start else "start", clean(spec["end" if start else "start"], 80),
-            clean(spec["file"], 80))
+    for which in ("start", "end"):
+        section, found, text = text.partition(spec[which])
+        if not found:
+            return None, 'can\'t find the %s marker "%s" in %s' % (
+                which, clean(spec[which], 80), clean(spec["file"], 80))
     return section, None
 
 
@@ -943,27 +955,22 @@ class Watch:
     def _talk_lines(said, talk):
         """(what is remembered, lines): who commented or reviewed since the last read.
 
-        `talk` is the keys remembered per pull request, or None before the first
-        read. A key older than the oldest one remembered is not news: a deleted
-        comment lets an older one onto the page. Nor is anything on a pull request
-        that is older than the newest one known and not remembered: it was reopened.
+        `talk` is the newest keys read, or None before the first read. Anything
+        older than those is not news: a deleted comment lets an older one onto the
+        page, and a reopened pull request brings all of its own.
         """
-        lines, kept = [], dict(talk or {})
-        newest = max(map(int, kept), default=0)
-        for number in sorted(said, key=int):
-            known = kept.get(number)
-            kept[number] = sorted({key for key, _, _ in said[number]}
-                                  | set(known or ()))[-SEEN_TALK:]
-            if talk is None or (known is None and int(number) < newest):
-                continue
+        keys = {key for items in said.values() for key, _, _ in items}
+        lines, start = [], talk_start(talk)
+        for number in sorted(said if talk is not None else (), key=int):
             people = {}
             for key, who, kind in said[number]:
-                if who and key not in (known or ()) and (not known or key > known[0]):
+                if who and key >= start and key not in talk:
                     people.setdefault(who, {})[kind] = True
             lines += ["PR #%s: %s by %s" % (number, ", ".join(kinds), who)
                       for who, kinds in people.items()]
-        return {number: kept[number]
-                for number in sorted(kept, key=int)[-SEEN_PULLS:]}, lines
+        keys.update(talk or ())
+        start = talk_start(keys)
+        return sorted(key for key in keys if key >= start), lines
 
     def plan_workflows(self, now):
         """One line per new failed run, and one when the workflow works again.
@@ -975,16 +982,16 @@ class Watch:
         returns. Whether the workflow is failing follows its newest run that
         passed or failed, and only that run can say it is passing again.
 
-        A run held for approval has no result yet. It is remembered at attempt 0,
-        so its first result is news whatever its attempt and age.
+        A run held for approval has no result yet, so it is awaited: its first
+        result is news whatever its age.
         """
         was, lines = self.sources.get("workflows") or {}, []
-        files = {setting(entry): entry["file"] for entry in self.config["workflows"]}
-        for key, payload in sorted(now.items()):
+        for entry in sorted(self.config["workflows"], key=setting):
+            name, key = entry["file"], setting(entry)
+            payload, before = now.get(key) or {}, was.get(key) or {}
             page = payload.get("runs")
             if page is None:                  # unread: what was known stays
                 continue
-            name, before = files[key], was.get(key) or {}
             seen = set(before.get("seen") or ())
             mark, failing = before.get("mark") or "", bool(before.get("failing"))
             held_was = before.get("held") or {}
@@ -993,11 +1000,9 @@ class Watch:
                       for run in sorted(set(held_was) - set(held), key=int)]
             lines += ["%s: %s (%s)" % (name, WAITING, held[run])
                       for run in sorted(set(held) - set(held_was), key=int)]
-            if str(run_order(mark)[0]) in held:
-                mark, failing = "", False     # version 3 took a held run for a failure
             runs = list({run["id"]: run for run in page if run["known"]}.values())
-            none = before.get("none") or not (page or seen or held)
-            if none and not before.get("none"):
+            awaited = set(before.get("awaited") or ()) | (set(held) - set(held_was))
+            if not (before or page or held):
                 lines.append("%s: no runs found" % clean(key, CHECK_CAP))
             if payload.get("bounded"):
                 lines.append("%s: more than %d runs; the older ones were not read"
@@ -1006,7 +1011,7 @@ class Watch:
             for item in seen:
                 serial, attempt = run_order(item)
                 attempts[serial] = max(attempts.get(serial, 0), attempt)
-            floor = min((serial for serial in attempts if attempts[serial]), default=0)
+            floor = min(attempts, default=0)
             newest = next((run for run in reversed(runs) if run["result"]), None)
             if not before and newest:         # nothing known: seed and say what fails
                 mark, failing = newest["id"], newest["result"] == "fail"
@@ -1017,8 +1022,8 @@ class Watch:
                 for run in runs:
                     known = attempts.get(run["serial"])
                     if run["result"] == "fail" and (
-                            run["serial"] > floor if known is None
-                            else run["attempt"] > known):
+                            run["attempt"] > known if known is not None else
+                            run["serial"] > floor or str(run["serial"]) in awaited):
                         lines.append("%s: failed (%s)" % (name, run["branch"]))
                         failed = True
                 if newest and run_order(newest["id"]) > run_order(mark):
@@ -1026,10 +1031,10 @@ class Watch:
                         lines.append("%s: passing again" % name)
                     mark, failing = newest["id"], newest["result"] == "fail"
             kept = [run for run in runs if run["serial"] >= floor]
-            now[key] = {"seen": newest_seen(seen | {run + ".0" for run in held}, kept),
-                        "failing": failing, "mark": mark, "held": held}
-            if none:
-                now[key]["none"] = True
+            awaited -= {str(run["serial"]) for run in runs}
+            now[key] = {"seen": newest_seen(seen, kept), "failing": failing,
+                        "mark": mark, "held": held,
+                        "awaited": sorted(awaited, key=int)[-SEEN_RUNS:]}
         return now, lines
 
     @staticmethod
@@ -1132,14 +1137,15 @@ def fresh_state():
 def upgrade(state, config):
     """Give a version 3 state today's shape. What it lacks is not known yet.
 
-    Its workflows were kept by file. An empty notes section meant that the start
-    marker was missing.
+    Its workflows were kept by file, one without runs too. An empty notes section
+    meant that the start marker was missing.
     """
     sources = state["sources"]
     if sources.get("workflows"):
         sources["workflows"] = {
             setting(entry): sources["workflows"][entry["file"]]
-            for entry in config["workflows"] if entry["file"] in sources["workflows"]}
+            for entry in config["workflows"]
+            if dig(sources["workflows"], entry["file"], "seen")}
     if sources.get("notes") == "":
         del sources["notes"]
     state["version"] = STATE_VERSION
@@ -1450,23 +1456,19 @@ def run(argv):
     config_path = os.path.join(script_dir, CONFIG_NAME)
     config = load_config(config_path)
     runner = Runner(checkout)
-
-    def say_defaults():
+    try:
+        home = os.path.join(checkout, ".crystl")
+        if not options.once:
+            held, owner = take_lock(options.lock or os.path.join(home, LOCK_NAME))
+            if held is None:                   # else held until this process ends
+                emit_line("WARN: already running in this checkout as process %s"
+                          % (clean(owner) or "unknown"))
+                return 1
         if not os.path.exists(config_path):
             emit_line("no %s: watching no workflows and no notes" % CONFIG_NAME)
-
-    try:
         if options.once:
-            say_defaults()
             return run_once(runner, config, checkout)
-        home = os.path.join(checkout, ".crystl")
-        held, owner = take_lock(options.lock or os.path.join(home, LOCK_NAME))
-        if held is None:                       # else held until this process ends
-            emit_line("WARN: already running in this checkout as process %s"
-                      % (clean(owner) or "unknown"))
-            return 1
         state_path = options.state or os.path.join(home, STATE_NAME)
-        say_defaults()
         state, problem = load_state(state_path, config)
         return run_watch(config, state, problem, state_path, runner, checkout,
                          stop) or codes[-1]
