@@ -14,10 +14,11 @@ It builds:
 ## Before you start
 
 - Install Terraform or OpenTofu, 1.9.0 or later. With OpenTofu, run `tofu` instead of `terraform`.
-- Sign in to Google Cloud, for example with `gcloud auth application-default login`. You need
-  `roles/resourcemanager.projectCreator` on your folder and `roles/billing.user` on your billing account.
-- Get an Anyscale token: install the Anyscale CLI and run `anyscale login`, or export `ANYSCALE_CLI_TOKEN`. The token
-  decides which Anyscale organization the cloud belongs to and which one may sign in to the project.
+- Sign in to Google Cloud, for example with `gcloud auth application-default login`. Creating the project
+  needs `roles/resourcemanager.projectCreator` on your folder and `roles/billing.user` on your billing account.
+- Get an Anyscale token with permission to create clouds: install the Anyscale CLI and run `anyscale login`, or export
+  `ANYSCALE_CLI_TOKEN`. The token decides which Anyscale organization the cloud belongs to and which one may sign in to
+  the project.
 
 ## Create the cloud
 
@@ -56,11 +57,13 @@ descriptions of the two service accounts.
 
 ## If you already registered this cloud with the CLI
 
-Terraform can import the cloud instead of creating one. **If the live cloud's fixed settings differ from this
-configuration, applying deletes the live cloud and creates a new one, so apply only when the plan says `1 to import` and
-`0 to destroy`.** The fixed settings are the cloud provider (Google Cloud), the compute stack (virtual machines), the
-region, the project, the workload identity provider, the VPC, the Shared VPC host project (none here), the Memorystore
-instance (none here), the access service account, and whether the cloud is private (this one is public).
+Terraform can import the cloud instead of creating one. Import only a cloud that has these Google Cloud resources as its
+primary resource, not one that added them later with `anyscale cloud resource create`. **If the live cloud's fixed
+settings differ from this configuration, applying deletes the live cloud and creates a new one, so apply only when the
+plan says `1 to import` and `0 to destroy`.** The fixed settings are the cloud provider (Google Cloud), the compute
+stack (virtual machines), the region, the project, the workload identity provider, the VPC, the Shared VPC host project
+(none here), the Memorystore instance (none here), the access service account, and whether the cloud is private (this
+one is public).
 
 1. Start from the Terraform state that manages these resources. In `terraform.tfvars`, remove `anyscale_org_id`, and set
    `anyscale_cloud_name` and `anyscale_cloud_id` to the name and ID that `anyscale cloud list` shows.
@@ -79,7 +82,15 @@ To keep using the CLI, stay on your current module release or follow the [`anysc
 it also applies to a cloud that you imported.
 
 1. Delete the cloud's services, stop its workloads, and back up anything you need from the bucket.
-2. Empty the bucket, then run `terraform destroy`. If new files stop the destroy, empty the bucket and run it again.
+2. Empty the bucket, then destroy. The bucket is never empty once a job has run, because Anyscale stores logs and
+   cached image layers there. `terraform state show anyscale_cloud.this` shows it as `bucket_name = "gs://<bucket>"`.
+
+   ```sh
+   gcloud storage rm "gs://<bucket>/**"
+   terraform destroy
+   ```
+
+   If new files stop the destroy, run both commands again.
 3. Remove `anyscale_cloud_id` from `terraform.tfvars` before you use this configuration again.
 
 ## Troubleshooting
