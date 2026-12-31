@@ -7,7 +7,26 @@
 
 # google-anyscale-gke
 
+> **Deprecated:** this sub-module will be removed in a later release. For a new cluster, use [gke-new_cluster](https://github.com/anyscale/terraform-kubernetes-anyscale-foundation-modules/tree/main/examples/gcp/gke-new_cluster). For a cluster you already have, use [gke-existing_cluster](https://github.com/anyscale/terraform-kubernetes-anyscale-foundation-modules/tree/main/examples/gcp/gke-existing_cluster). If you already use this sub-module, see [If you already use this sub-module](#if-you-already-use-this-sub-module).
+
 This sub-module provides an opinionated method for creating a GKE cluster for the Anyscale Platform.
+
+## If you already use this sub-module
+
+`gke-existing_cluster` sets up Anyscale on a GKE cluster that is managed elsewhere; `gke-new_cluster` creates a new cluster, so it would build a second one. Deleting the module block on its own plans to destroy the cluster.
+
+- **Pin the module version to stay as you are.** Set `version = "0.29.0"`, the last release before this deprecation notice (or `?ref=v0.29.0` for a Git source). Older releases remain available on the Terraform Registry.
+- **Copy the sub-module's code into your configuration.** Copy `modules/google-anyscale-gke` from release v0.29.0 into your repository, then change only the module block's source to `source = "./modules/google-anyscale-gke"` and remove its `version` line; keep the same module block name, so the resource addresses stay the same and the plan does not change. Run `terraform init` and `terraform plan` to confirm.
+- **Stop managing the cluster in Terraform.** Replace the module block, and anything that uses its outputs, with:
+  ```hcl
+  removed {
+    from = module.gke
+    lifecycle {
+      destroy = false
+    }
+  }
+  ```
+  Apply only if the plan shows "0 to destroy". Terraform needs `lifecycle`; without it the cluster is destroyed. OpenTofu 1.9 needs `lifecycle` left out (it keeps the cluster); OpenTofu 1.10 and later accepts the block as written.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
